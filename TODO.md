@@ -69,9 +69,8 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 - [ ] Make EAS build upload React Native dSYMs to Sentry (React.framework frames currently unsymbolicated: "ZTUM", "Unknown function")
 - [ ] Add session-not-active retry to product "Buy now" checkout (ProductScreen) — or fold into Cart V2 migration
 - [x] Bump `app.json` version to 1.0.19 (done on `release/1.0.19` — never OTA this branch to 1.0.18: ExpoBlur native module missing there)
-- [ ] ~~Bump~~ (kept for history) (new runtime; versionCode handled by EAS remote autoIncrement)
 - [ ] Test on a development build (not Expo Go) — `expo-dev-client` already added
-  - [ ] Register iPhone: `npx eas-cli device:create` (iOS Stolen Device Protection may add a 1-hour security delay to installing the profile away from home/work)
+  - [x] Register iPhone: `npx eas-cli device:create` (iOS Stolen Device Protection may add a 1-hour security delay to installing the profile away from home/work)
   - [ ] `npx eas-cli build --profile development --platform ios`
 - [ ] `eas build --platform all --profile production`
 - [ ] `eas submit` to App Store / Google Play
