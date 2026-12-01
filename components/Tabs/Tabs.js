@@ -4,12 +4,14 @@ import {
   Animated,
   Dimensions,
   Keyboard,
+  Platform,
   Text,
   TouchableOpacity,
   View,
   StyleSheet,
 } from "react-native";
 import { Icon } from "react-native-paper";
+import { BlurView } from "expo-blur";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "../../styles/theme";
@@ -155,6 +157,14 @@ export const TabBar = ({ state, descriptors, navigation }) => {
         style={tabStyles.pill}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width - 16)}
       >
+        {/* Frosted glass behind the tabs (iOS). Android keeps the solid pill —
+            expo-blur's Android blur is experimental and expensive. */}
+        {USE_GLASS && (
+          <View pointerEvents="none" style={tabStyles.glassClip}>
+            <BlurView intensity={GLASS_INTENSITY} tint="systemThinMaterialLight" style={StyleSheet.absoluteFill} />
+            <View style={tabStyles.glassTint} />
+          </View>
+        )}
         {barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
@@ -242,11 +252,17 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   );
 };
 
+// Real glass via expo-blur on iOS only
+const USE_GLASS = Platform.OS === 'ios';
+const GLASS_INTENSITY = 60;
+const PILL_RADIUS = 32;
+
 const tabStyles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
-    borderRadius: 32,
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: PILL_RADIUS,
+    // On iOS the blur supplies the background; a near-transparent fill keeps the shadow rendering
+    backgroundColor: USE_GLASS ? 'rgba(255, 255, 255, 0.01)' : 'rgba(255, 255, 255, 0.96)',
     paddingVertical: 8,
     paddingHorizontal: 8,
     borderWidth: StyleSheet.hairlineWidth,
@@ -256,6 +272,16 @@ const tabStyles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 14,
     elevation: 8,
+  },
+  glassClip: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: PILL_RADIUS,
+    overflow: 'hidden',
+  },
+  glassTint: {
+    ...StyleSheet.absoluteFillObject,
+    // Light wash over the blur so black labels stay readable over dark content
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
   },
   tabItem: {
     flex: 1,
