@@ -16,7 +16,7 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 - [ ] New Android production build (1.0.18, next versionCode) + submit to Play; deactivate versionCode 21 per Google's resubmit steps
 - [x] Checkout session fix (Sentry GL-MOBILE-APP-A, `SESSION_BY_ID_NOT_FOUND_OR_NOT_ACTIVE`) — OTA `2026-11-10.2`
 - [ ] Ask Google (appeal / Play Console help) whether the suspended listing can be restored or a new app is required
-- [ ] Merge hotfix into `release/1.0.19` too
+- [x] Merge hotfix into `release/1.0.19` too
 
 ## ⏰ Wix checkout API deprecation — before 2027-02-01
 - [ ] Re-check Wix docs for the removal date of Cart V1 / Checkout V1 (`currentCart.*`, `checkout.*` used by cart + checkout)
@@ -64,7 +64,7 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 ## Next store build: v1.0.19
 
 - [x] Restore all missing changes above first
-- [ ] Add `expo-blur` (native module — build only, not OTA) — real glass on the floating pill tab bar
+- [x] Add `expo-blur` glass to the pill tab bar (iOS only; Android keeps solid pill) — needs on-device check
 - [ ] Update Expo/React Native to latest SDK 54 patches (`npx expo install --fix`; e.g. expo 54.0.33 → 54.0.37) — Sentry GL-MOBILE-APP-E native crash `EXC_BAD_ACCESS` in `RuntimeScheduler_Modern::updateRendering` during background launch (iPhone 17 Pro Max, iOS 27.0.1, App Store 1.0.18+21, 2026-11-03, 1 event)
 - [ ] Make EAS build upload React Native dSYMs to Sentry (React.framework frames currently unsymbolicated: "ZTUM", "Unknown function")
 - [ ] Add session-not-active retry to product "Buy now" checkout (ProductScreen) — or fold into Cart V2 migration
