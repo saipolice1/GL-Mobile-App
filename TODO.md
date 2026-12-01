@@ -8,7 +8,11 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 - Apple guideline 1.4.3 has the same rule, so tobacco is removed on **both** platforms. Website still sells them.
 - Fix on branch `hotfix/remove-tobacco` (OTA_VERSION `2026-11-10.1`): central filter in `utils/restrictedProducts.js` wraps the Wix client (products, collections, getProduct), Smokes category removed, cached/favorites/recently-viewed filtered, in-app WebViews block website store pages.
 - [x] Merged to `main`; OTA `v2026-11-10.1` published 2026-11-10 (group `f0f217a7`, runtime 1.0.18, android+ios)
-- [ ] Appeal: "I understand what led to this issue and will fix it" (after OTA) — then, if granted, upload new build
+- [x] Appeal submitted 2026-11-10 (ticket 2-5576000041697) — acknowledged 11 Nov, no decision as of 2026-12-01 (followed up 19 + 24 Nov)
+- [x] Play Console support ticket created 2026-12-01 ("appeal in progress >7 days"), asking for written confirmation that we may publish the corrected app under a NEW package name while the appeal is pending
+  - Play Console AI said: appeals don't lift suspensions for real violations; publish a new app with a new package name (unconfirmed by a human)
+- [ ] When Google confirms: new package name (e.g. `nz.co.graftonliquor.shop`), new listing (18+, no tobacco anywhere incl. screenshots), build from `main`
+- [ ] If appeal instead granted: upload compliant build to existing listing
 - [ ] New Android production build (1.0.18, next versionCode) + submit to Play; deactivate versionCode 21 per Google's resubmit steps
 - [x] Checkout session fix (Sentry GL-MOBILE-APP-A, `SESSION_BY_ID_NOT_FOUND_OR_NOT_ACTIVE`) — OTA `2026-11-10.2`
 - [ ] Ask Google (appeal / Play Console help) whether the suspended listing can be restored or a new app is required
