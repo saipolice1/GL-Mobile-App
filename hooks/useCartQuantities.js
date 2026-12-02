@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { wixCient } from '../authentication/wixClient';
+import { getCart } from '../services/cart';
 
 /**
  * Returns a map of catalogItemId -> total quantity currently in the cart.
@@ -11,7 +11,7 @@ export function useCartQuantities() {
     queryKey: ['currentCart'],
     queryFn: async () => {
       try {
-        return await wixCient.currentCart.getCurrentCart();
+        return await getCart();
       } catch (error) {
         return null;
       }

@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WixMediaImage } from '../../WixMediaImage';
 import { wixCient } from '../../authentication/wixClient';
+import { addToCart } from '../../services/cart';
 import { theme } from '../../styles/theme';
 import { IS_TABLET, rs } from '../../utils/responsive';
 import { addToRecentlyViewed, getRecentlyViewed } from '../../utils/recentlyViewed';
@@ -223,10 +224,10 @@ export const ProductModal = ({
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      return wixCient.currentCart.addToCurrentCart({ lineItems });
+      return addToCart(lineItems);
     },
-    onSuccess: (response) => {
-      queryClient.setQueryData(['currentCart'], response.cart);
+    onSuccess: (cart) => {
+      queryClient.setQueryData(['currentCart'], cart);
       // Invalidate products query to refresh inventory after successful add
       queryClient.invalidateQueries(['products']);
       

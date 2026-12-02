@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { checkout } from "@wix/ecom";
 import { products } from "@wix/stores";
 import * as Linking from "expo-linking";
 import * as React from "react";
@@ -13,6 +12,8 @@ import { Dropdown } from "react-native-paper-dropdown";
 import RenderHtml from "react-native-render-html";
 import { Ionicons } from "@expo/vector-icons";
 import { wixCient } from "../../../authentication/wixClient";
+import { addToCart, buyNowRedirect } from "../../../services/cart";
+import { isSessionExpiredError, friendlyCheckoutError } from "../../../utils/checkoutErrors";
 import { SimpleContainer } from "../../../components/Container/SimpleContainer";
 import { NumericInput } from "../../../components/Input/NumericInput";
 import Routes from "../../../routes/routes";
@@ -181,22 +182,11 @@ export function ProductScreen({ route, navigation }) {
         ),
       };
 
-      const currentCheckout = await wixCient.checkout.createCheckout({
-        lineItems: [item],
-        channelType: checkout.ChannelType.OTHER_PLATFORM,
+      return buyNowRedirect([item], {
+        thankYouPageUrl: Linking.createURL("/store/checkout/thank-you"),
+        cartPageUrl: Linking.createURL("/store/cart"),
+        postFlowUrl: Linking.createURL("/store/products"),
       });
-
-      const { redirectSession } =
-        await wixCient.redirects.createRedirectSession({
-          ecomCheckout: { checkoutId: currentCheckout._id },
-          callbacks: {
-            thankYouPageUrl: Linking.createURL("/store/checkout/thank-you"),
-            cartPageUrl: Linking.createURL("/store/cart"),
-            postFlowUrl: Linking.createURL("/store/products"),
-          },
-        });
-
-      return redirectSession;
     },
     onSuccess: (redirectSession) => {
       navigation.navigate(Routes.Cart, {
@@ -205,24 +195,36 @@ export function ProductScreen({ route, navigation }) {
         goBack: Routes.Products,
       });
     },
+    onError: (error) => {
+      if (error?.message === '__SESSION_EXPIRED__' || isSessionExpiredError(error)) {
+        Alert.alert(
+          'Session Expired',
+          'Your login session has expired. Please log in again to continue.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Log In', onPress: () => navigation.navigate(Routes.Profile) },
+          ]
+        );
+        return;
+      }
+      Alert.alert('Checkout Error', friendlyCheckoutError(error));
+    },
   });
 
   const addToCurrentCartMutation = useMutation({
     mutationFn: async (quantity) =>
-      wixCient.currentCart.addToCurrentCart({
-        lineItems: [
-          {
-            quantity,
-            catalogReference: cartCatalogReference(
-              product,
-              selectedVariant,
-              selectedProductOptions,
-            ),
-          },
-        ],
-      }),
-    onSuccess: (response) => {
-      queryClient.setQueryData(["currentCart"], response.cart);
+      addToCart([
+        {
+          quantity,
+          catalogReference: cartCatalogReference(
+            product,
+            selectedVariant,
+            selectedProductOptions,
+          ),
+        },
+      ]),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(["currentCart"], cart);
       setAddToCartSnackBarVisible(true);
     },
   });
