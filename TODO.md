@@ -65,7 +65,13 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 ## Next store build: v1.0.19
 
 - [x] Restore all missing changes above first
-- [x] Add `expo-blur` glass to the pill tab bar (iOS only; Android keeps solid pill) — needs on-device check
+- [x] ~~Add `expo-blur` glass to the pill tab bar~~ — replaced by the native iOS tab bar (below); expo-blur / expo-glass-effect removed
+- [ ] Native iOS tab bar — branch `feature/native-tabs` (react-native-bottom-tabs 1.5.1, React Navigation 7). Native module: needs a new iOS build, never OTA it to a binary without it. Test on device before merging:
+  - iOS 26: Liquid Glass bar + draggable lens; iOS 18: standard bar; SF Symbols (filled when selected), brown active tint, Cart badge updates on add/remove
+  - tab bar hidden on Checkout + thank-you, back from checkout (cart and "Buy now"), "Continue Shopping", re-tapping a tab pops its stack
+  - bottom of Home/Search/Chat/Account/Cart/Order details not hidden behind the bar (iOS clearance 90pt)
+  - deep links: `graftonliquor://store/checkout/thank-you?orderId=…` (Afterpay), `graftonliquor://store/cart`, order notification tap → Order details
+  - Android unchanged: pill, lens bubble, magnify-on-press, badge, hides on keyboard/checkout
 - [ ] Update Expo/React Native to latest SDK 54 patches (`npx expo install --fix`; e.g. expo 54.0.33 → 54.0.37) — Sentry GL-MOBILE-APP-E native crash `EXC_BAD_ACCESS` in `RuntimeScheduler_Modern::updateRendering` during background launch (iPhone 17 Pro Max, iOS 27.0.1, App Store 1.0.18+21, 2026-11-03, 1 event)
 - [ ] Make EAS build upload React Native dSYMs to Sentry (React.framework frames currently unsymbolicated: "ZTUM", "Unknown function")
 - [x] Add session-not-active retry to product "Buy now" checkout (ProductScreen) — done in `feature/cart-v2`
