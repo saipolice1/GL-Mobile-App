@@ -31,6 +31,7 @@ import { useNotifications } from "../../../context/NotificationContext";
 import { registerPushTokenWithWix } from "../../../services/notifications";
 import { OTA_VERSION } from "../../../constants/otaVersion";
 import { WixMediaImage } from "../../../WixMediaImage";
+import { toNzE164 } from "../../../utils/checkoutPrefill";
 
 // Custom Accordion for MemberView
 const MemberAccordion = ({ title, children, defaultExpanded = false }) => {
@@ -180,12 +181,26 @@ const Orders = ({ navigation }) => {
     try {
       setReordering(order.id);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const lineItems = order.lineItems
-        .filter(item => item.catalogReference?.catalogItemId)
+      // Stores Orders v2 line items carry `productId` (not catalogReference)
+      const ordered = (order.lineItems || [])
+        .map(item => ({
+          productId: item.productId || item.catalogReference?.catalogItemId,
+          quantity: item.quantity || 1,
+        }))
+        .filter(item => item.productId);
+      // Only re-add products that are still sold — the product query also drops
+      // restricted (tobacco) items, so old orders can't bring them back
+      const ids = [...new Set(ordered.map(item => item.productId))];
+      const available = ids.length
+        ? (await wixCient.products.queryProducts().in('_id', ids).limit(100).find()).items
+        : [];
+      const availableIds = new Set(available.map(product => product._id));
+      const lineItems = ordered
+        .filter(item => availableIds.has(item.productId))
         .map(item => ({
           catalogReference: {
-            catalogItemId: item.catalogReference.catalogItemId,
-            appId: item.catalogReference.appId || "215238eb-22a5-4c36-9e7b-e7c08025e04e",
+            catalogItemId: item.productId,
+            appId: "215238eb-22a5-4c36-9e7b-e7c08025e04e",
           },
           quantity: item.quantity,
         }));
@@ -465,7 +480,8 @@ export const MemberView = ({ navigation }) => {
         contact: {
           firstName,
           lastName,
-          phones: phone ? [phone] : [],
+          // Wix contacts need E.164 (e.g. +64223039580)
+          phones: phone ? [toNzE164(phone)] : [],
         },
       };
 
