@@ -1,3 +1,12 @@
+## Status 2026-12-03 — 1.0.19 submitted
+- [x] Android **1.0.19 / versionCode 24** built (release/1.0.19 @ 81daac2): https://expo.dev/artifacts/eas/GewRja_lDkUu-xiK-miuBQxtfFL3XKyhdRgekPY_rHs.aab — on Internal testing (track inactive while suspended; no pre-launch report), owner promoting to Production + Send for review
+- [ ] Google review of 24 → reinstatement (versionCode 21 set to Not included; store listing checked for tobacco)
+- [x] iOS **1.0.19 / build 22** built and uploaded to App Store Connect (ascAppId 6758839608) — [ ] create 1.0.19 version, pick build 22, Submit for Review
+- [ ] After both stores approve: merge `release/1.0.19` into `main`; OTAs for runtime 1.0.19 come from then on
+- [ ] Optional: make camera optional (`uses-feature android.hardware.camera required=false`) to regain ~450 camera-less devices (Chromebooks, tablets, cars) — needs a build
+- [ ] Reply to the Play review (logged out / empty cart) once live
+- Note: versionCodes 22/23 were cancelled builds (never uploaded); EAS build numbers never go back
+
 # TODO / Parked Tasks
 
 Keep this file up to date and pushed — Codespace-local notes are lost when a Codespace is deleted.
