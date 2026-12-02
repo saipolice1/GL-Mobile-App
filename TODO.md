@@ -19,8 +19,9 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 - [ ] Merge hotfix into `release/1.0.19` too
 
 ## ⏰ Wix checkout API deprecation — before 2027-02-01
-- [ ] Re-check Wix docs for the removal date of Cart V1 / Checkout V1 (`currentCart.*`, `checkout.*` used by cart + checkout)
-- [ ] Migrate cart/checkout to Cart V2 (`cartV2` / `currentCartV2`, already in installed @wix/ecom) — JS only, can ship as OTA
+- [x] Re-check Wix docs for the removal date of Cart V1 / Checkout V1 — confirmed 1 Feb 2027
+- [x] Migrate cart/checkout to Cart V2 — branch `feature/cart-v2` (`services/cart.js`), live-probed against the store; JS only, can ship as OTA
+- [ ] Cart V2: test on device before merging — add/update/remove, tab badge, checkout page opens in WebView with name/phone/email/NZ address prefilled, delivery note, thank-you redirect + cart cleared, Afterpay, Buy now, reorder
 - [ ] Consider hybrid native checkout at the same time (investigation report incomplete: payment must stay on Wix-hosted page)
 
 ## ✅ RESTORED and merged to `main` (2026-10-16)
@@ -67,7 +68,7 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 - [ ] Add `expo-blur` (native module — build only, not OTA) — real glass on the floating pill tab bar
 - [ ] Update Expo/React Native to latest SDK 54 patches (`npx expo install --fix`; e.g. expo 54.0.33 → 54.0.37) — Sentry GL-MOBILE-APP-E native crash `EXC_BAD_ACCESS` in `RuntimeScheduler_Modern::updateRendering` during background launch (iPhone 17 Pro Max, iOS 27.0.1, App Store 1.0.18+21, 2026-11-03, 1 event)
 - [ ] Make EAS build upload React Native dSYMs to Sentry (React.framework frames currently unsymbolicated: "ZTUM", "Unknown function")
-- [ ] Add session-not-active retry to product "Buy now" checkout (ProductScreen) — or fold into Cart V2 migration
+- [x] Add session-not-active retry to product "Buy now" checkout (ProductScreen) — done in `feature/cart-v2`
 - [ ] Bump `app.json` version to 1.0.19 (new runtime; versionCode handled by EAS remote autoIncrement)
 - [ ] Test on a development build (not Expo Go) — `expo-dev-client` already added
   - [ ] Register iPhone: `npx eas-cli device:create` (iOS Stolen Device Protection may add a 1-hour security delay to installing the profile away from home/work)
