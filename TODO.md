@@ -2,6 +2,16 @@
 
 Keep this file up to date and pushed — Codespace-local notes are lost when a Codespace is deleted.
 
+## Status 2026-12-02
+- Google Play appeal **conditionally accepted** (ticket 2-5576000041697): upload compliant build on the same track(s) as versionCode 21, set 21 to "Not included", 100% rollout, check store listing for tobacco, then **Send for review** in Publishing overview.
+- [ ] Android production build 1.0.18 / **versionCode 22** from `main` @ 146abe8 — https://expo.dev/accounts/saipolice/projects/grafton-liquor/builds/c3ff1f45-84b0-436c-b15e-a7e9290f0574 → upload to Play
+- [x] OTA `v2026-12-02.1` published (group 2fb1f1d1, runtime 1.0.18): login/cart session fix, Cart V2 checkout + stock check, NZ phone/region prefill, reorder fix, profile phone fix
+- [x] Cart V2 verified on device with a real order (#17810): thank-you screen + cart emptied
+- [x] Native iOS tab bar + small launch logo verified on iPhone dev build (`release/1.0.19`)
+- [ ] Android dev build of `release/1.0.19` (pill tab bar, launch logo, React Navigation 7) — test on Android phone
+- [ ] ⚠️ Apple distribution certificate expires **2027-02-06** (team QG6UXC9495) — renew before then or iOS store builds fail
+- [ ] Reply to the Play review about being logged out / empty cart once versionCode 22 is live
+
 ## 🚨 Google Play suspension — tobacco (2026-11-10)
 
 - Android app (nz.co.graftonliquor.app, versionCode 21) **suspended** by Google Play: "Tobacco and Alcohol" policy — app sold cigarettes (Wix "Smokes" collection `smokes-1`, 10 products). Suspension = strike on developer account.
