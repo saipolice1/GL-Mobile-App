@@ -26,7 +26,7 @@ const TAB_HEIGHT = IS_SMALL_PHONE ? 46 : 52;
 const TAB_PADDING_H = IS_SMALL_PHONE ? 4 : 8;
 
 // Screens where the tab bar should be hidden
-const HIDDEN_TAB_SCREENS = ['Checkout', 'CheckoutThankYou'];
+const HIDDEN_TAB_SCREENS = ['CheckoutDetails', 'Checkout', 'CheckoutThankYou'];
 
 // Check if any nested navigator is showing a screen that should hide tabs
 function shouldHideTabBar(state) {
