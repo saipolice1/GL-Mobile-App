@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { View } from "react-native";
 import "react-native-gesture-handler";
 import { ActivityIndicator } from "react-native-paper";
@@ -14,10 +15,19 @@ import { wixCient } from "./wixClient";
  */
 const WixSessionContext = React.createContext(undefined);
 
+// "member" or "visitor" — Wix puts the role on the refresh token
+const tokenRole = (tokens) => tokens?.refreshToken?.role;
+
+// Wix rejects an expired/revoked refresh token with invalid_grant. Anything else
+// (no network yet, timeout, server error) is temporary and must NOT log the member out.
+const isInvalidRefreshToken = (err) => /invalid_grant/i.test(String(err?.message ?? err));
+
 export function WixSessionProvider(props) {
   const [session, setSessionState] = React.useState(null);
   const [sessionLoading, setSessionLoading] = React.useState(true);
   const [sessionError, setSessionError] = React.useState(null);
+  const queryClient = useQueryClient();
+  const lastRole = React.useRef(undefined);
 
   const setSession = React.useCallback(
     async (tokens) => {
@@ -30,13 +40,20 @@ export function WixSessionProvider(props) {
         setSessionState(tokens);
         setSessionLoading(false);
         setSessionError(null);
+        // Logged in or out: the cart (and anything identity-based) now belongs to a
+        // different visitor/member — refetch it instead of showing the old one
+        const role = tokenRole(tokens);
+        if (lastRole.current !== undefined && lastRole.current !== role) {
+          queryClient.invalidateQueries({ queryKey: ["currentCart"] });
+        }
+        lastRole.current = role;
       } catch (error) {
         console.error("Error setting session:", error);
         setSessionError(error);
         setSessionLoading(false);
       }
     },
-    [props.clientId],
+    [props.clientId, queryClient],
   );
 
   const newVisitorSession = React.useCallback(async () => {
@@ -96,8 +113,15 @@ export function WixSessionProvider(props) {
                 console.log("Member session refreshed successfully");
                 return;
               } catch (renewErr) {
-                // Refresh token expired (>2 weeks inactive) — clear and fall back to visitor
-                console.log("Member refresh token expired, clearing session:", renewErr?.message);
+                if (!isInvalidRefreshToken(renewErr)) {
+                  // Temporary failure (e.g. no network yet on app start) — keep the saved
+                  // session; the SDK refreshes the access token on the next request
+                  console.log("Token refresh failed temporarily, keeping saved session:", renewErr?.message);
+                  await setSession(storedSession.tokens);
+                  return;
+                }
+                // Refresh token expired (>2 weeks inactive) or revoked — clear and fall back to visitor
+                console.log("Refresh token no longer valid, clearing session:", renewErr?.message);
                 await SecureStore.deleteItemAsync("wixSession");
                 // Fall through to newVisitorSession()
               }
@@ -130,10 +154,10 @@ export function WixSessionProvider(props) {
       
   }, [newVisitorSession, props.clientId]);
 
-  // Check if user is logged in (has refresh token = member session)
+  // Logged in = member tokens (visitor tokens have a refresh token too, role "visitor")
   // This must be before any conditional returns to follow Rules of Hooks
   const isLoggedIn = React.useMemo(() => {
-    return !!(session?.accessToken && session?.refreshToken);
+    return !!session?.accessToken && tokenRole(session) === "member";
   }, [session]);
 
   if (!session && sessionLoading) {
