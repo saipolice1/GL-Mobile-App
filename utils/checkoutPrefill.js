@@ -1,5 +1,6 @@
 /**
- * Helpers for prefilling the Wix checkout with the member's saved details.
+ * Helpers for prefilling the Wix checkout (via the Cart V2 current cart) with
+ * the member's saved details.
  */
 
 /**
@@ -41,30 +42,62 @@ export function parseNzAddress(address) {
 }
 
 /**
- * Build Wix contact details, including only the fields that have a value.
+ * Build Wix customer details, including only the fields that have a value.
  */
-export function buildContactDetails({ firstName, lastName, phone } = {}) {
+export function buildContactDetails({ firstName, lastName, phone, email } = {}) {
   const details = {};
   if (firstName) details.firstName = firstName;
   if (lastName) details.lastName = lastName;
   if (phone) details.phone = phone;
+  if (email) details.email = email;
   return details;
 }
 
-/**
- * Build the checkout prefill payload (shipping address + contact details).
- */
-export function buildCheckoutPrefill({ savedAddress, contact } = {}) {
-  const address = {
-    country: 'NZ',
-    ...parseNzAddress(savedAddress),
-  };
-  const contactDetails = buildContactDetails(contact);
+// Cart V2 merges address fields on update, so every field we don't set is
+// cleared explicitly (null) — otherwise a geo-detected address (e.g. an
+// Australian state/postcode) would survive next to the NZ details.
+const EMPTY_ADDRESS = {
+  subdivision: null,
+  city: null,
+  postalCode: null,
+  streetAddress: null,
+  addressLine1: null,
+  addressLine2: null,
+  location: null,
+};
 
-  const shippingAddress = { address };
-  if (Object.keys(contactDetails).length > 0) {
-    shippingAddress.contactDetails = contactDetails;
+/**
+ * Build the delivery address for the cart, or undefined to leave it as is.
+ * The country is always NZ: a saved address replaces the cart's address, and
+ * without one a non-NZ (geo-detected) address is reset to just the country.
+ */
+export function buildDeliveryAddress({ savedAddress, currentAddress } = {}) {
+  const parsed = parseNzAddress(savedAddress);
+  if (parsed.addressLine1) {
+    return { ...EMPTY_ADDRESS, country: 'NZ', ...parsed };
+  }
+  if (currentAddress?.country !== 'NZ') {
+    return { ...EMPTY_ADDRESS, country: 'NZ' };
+  }
+  return undefined;
+}
+
+/**
+ * Build the Cart V2 prefill (customer details + delivery address) used by the
+ * hosted Wix checkout. `currentAddress` is the cart's existing delivery address.
+ */
+export function buildCheckoutPrefill({ savedAddress, contact, currentAddress } = {}) {
+  const prefill = {};
+
+  const customerInfo = buildContactDetails(contact);
+  if (Object.keys(customerInfo).length > 0) {
+    prefill.customerInfo = customerInfo;
   }
 
-  return { shippingAddress };
+  const address = buildDeliveryAddress({ savedAddress, currentAddress });
+  if (address) {
+    prefill.deliveryInfo = { address };
+  }
+
+  return prefill;
 }
