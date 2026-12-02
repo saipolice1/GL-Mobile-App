@@ -1,4 +1,4 @@
-import { wixCient } from '../authentication/wixClient';
+import { getCart } from './cart';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 
@@ -139,7 +139,7 @@ export async function sendMessageToInbox(message, messageType = MESSAGE_TYPES.GE
 async function trySyncToWix(messageData) {
   try {
     // Get current cart to check if we can add a note
-    const cart = await wixCient.currentCart.getCurrentCart();
+    const cart = await getCart();
     
     if (cart?._id) {
       // We can potentially add info via cart update

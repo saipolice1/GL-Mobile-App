@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WixMediaImage } from '../../WixMediaImage';
 import { wixCient } from '../../authentication/wixClient';
+import { addToCart } from '../../services/cart';
 import { theme } from '../../styles/theme';
 import { addToRecentlyViewed, getRecentlyViewed } from '../../utils/recentlyViewed';
 import { isFavorite, toggleFavorite, subscribeFavorites } from '../../services/favorites';
@@ -188,10 +189,10 @@ export const EmbeddedProductModal = ({
         }
       });
 
-      return wixCient.currentCart.addToCurrentCart({ lineItems });
+      return addToCart(lineItems);
     },
-    onSuccess: (response) => {
-      queryClient.setQueryData(['currentCart'], response.cart);
+    onSuccess: (cart) => {
+      queryClient.setQueryData(['currentCart'], cart);
       // Calculate total items added
       let total = quantity;
       Object.values(similarQuantities).forEach(qty => { total += qty; });

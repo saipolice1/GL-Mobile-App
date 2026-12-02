@@ -16,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "../../styles/theme";
 import { IS_SMALL_PHONE } from "../../utils/responsive";
-import { wixCient } from "../../authentication/wixClient";
+import { getCart } from "../../services/cart";
 
 const ScreenWidth = Dimensions.get("window").width;
 
@@ -101,7 +101,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
     queryKey: ['currentCart'],
     queryFn: async () => {
       try {
-        return await wixCient.currentCart.getCurrentCart();
+        return await getCart();
       } catch (error) {
         if (error?.message?.includes('OWNED_CART_NOT_FOUND')) {
           return null;
