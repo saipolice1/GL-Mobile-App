@@ -57,6 +57,14 @@ async function prefetchAllProducts(queryClient) {
   }
 }
 
+// Hide the native launch screen once (logo loaded, or fallback timer)
+let _splashHidden = false;
+function hideSplash() {
+  if (_splashHidden) return;
+  _splashHidden = true;
+  SplashScreen.hideAsync().catch(() => {});
+}
+
 const IntroOverlay = ({ children }) => {
   const { markIntroComplete } = useAppReady();
   const queryClient = useQueryClient();
@@ -92,7 +100,10 @@ const IntroOverlay = ({ children }) => {
   }, [doFadeOut]);
 
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
+    // Keep the native launch screen up until the intro logo has drawn (see the
+    // logo's onLoad) so the handover never shows the progress bar without the
+    // logo; fall back after a short wait in case onLoad never fires.
+    const splashFallback = setTimeout(hideSplash, 600);
 
     // Capture when the screen was first painted (survives re-runs via _paintedAt guard)
     if (!_paintedAt) _paintedAt = Date.now();
@@ -142,6 +153,7 @@ const IntroOverlay = ({ children }) => {
     });
 
     return () => {
+      clearTimeout(splashFallback);
       clearTimeout(minTimer);
       clearTimeout(maxTimer);
     };
@@ -157,7 +169,9 @@ const IntroOverlay = ({ children }) => {
             style={styles.logo}
             resizeMode="contain"
             fadeDuration={0}
+            onLoad={hideSplash}
             onError={() => {
+              hideSplash();
               Sentry.captureMessage('AppIntro: logo image failed to load', { level: 'warning' });
             }}
           />

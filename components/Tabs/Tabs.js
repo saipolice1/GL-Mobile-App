@@ -6,6 +6,7 @@ import {
   Animated,
   Dimensions,
   Keyboard,
+  PanResponder,
   Text,
   TouchableOpacity,
   View,
@@ -34,6 +35,8 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   const hasPositioned = useRef(false);
   // Per-tab scale for the "magnify on touch" effect
   const pressScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
+  // Lens "lift" while a finger is on the bar
+  const lensScale = useRef(new Animated.Value(1)).current;
 
   const magnify = (index, toValue) => {
     if (!pressScales[index]) return;
@@ -46,6 +49,82 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   };
 
   const tabWidth = barWidth > 0 ? barWidth / state.routes.length : 0;
+
+  // ── Hold & drag lens (like the iOS tab bar) ───────────────────────────────
+  // Touch the bar: the lens lifts and jumps to that tab, magnifying it. Drag:
+  // it follows the finger tab by tab. Release: go to the tab under the finger.
+  // Refs keep the gesture handlers (created once) in sync with each render.
+  const pillRef = useRef(null);
+  const pillX = useRef(0);
+  const hoverIndex = useRef(-1);
+  const live = useRef({});
+  live.current = { state, navigation, tabWidth };
+
+  const lensXFor = (index) => index * live.current.tabWidth - TAB_PADDING_H / 2;
+
+  const moveLens = (index) => {
+    Animated.spring(translateX, {
+      toValue: lensXFor(index),
+      friction: 9,
+      tension: 140,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const liftLens = (toValue) => {
+    Animated.spring(lensScale, { toValue, friction: 6, tension: 160, useNativeDriver: true }).start();
+  };
+
+  const indexAt = (pageX) => {
+    const { state: s, tabWidth: w } = live.current;
+    if (!w) return s.index;
+    const i = Math.floor((pageX - pillX.current - 8) / w);
+    return Math.max(0, Math.min(s.routes.length - 1, i));
+  };
+
+  const goToTab = (index) => {
+    const { state: s, navigation: nav } = live.current;
+    const route = s.routes[index];
+    if (!route) return;
+    const event = nav.emit({ type: "tabPress", target: route.key });
+    if (s.index !== index && !event.defaultPrevented) {
+      nav.navigate(route.name);
+    } else {
+      moveLens(s.index); // stayed on the same tab — put the lens back
+    }
+  };
+
+  const hover = (index) => {
+    if (index === hoverIndex.current) return;
+    if (hoverIndex.current >= 0) magnify(hoverIndex.current, 1);
+    hoverIndex.current = index;
+    magnify(index, MAGNIFY_SCALE);
+    moveLens(index);
+  };
+
+  const endHover = (navigate) => {
+    const index = hoverIndex.current;
+    hoverIndex.current = -1;
+    if (index >= 0) magnify(index, 1);
+    liftLens(1);
+    if (navigate && index >= 0) goToTab(index);
+    else moveLens(live.current.state.index);
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
+      onPanResponderGrant: (_, g) => {
+        liftLens(LENS_LIFT);
+        hover(indexAt(g.x0));
+      },
+      onPanResponderMove: (_, g) => hover(indexAt(g.moveX)),
+      onPanResponderRelease: () => endHover(true),
+      onPanResponderTerminate: () => endHover(false),
+      onPanResponderTerminationRequest: () => false,
+    })
+  ).current;
 
   // Slide the highlight blob to the active tab with a little "stretch"
   useEffect(() => {
@@ -128,8 +207,15 @@ export const TabBar = ({ state, descriptors, navigation }) => {
       }}
     >
       <View
+        ref={pillRef}
         style={tabStyles.pill}
-        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width - 16)}
+        onLayout={(e) => {
+          setBarWidth(e.nativeEvent.layout.width - 16);
+          pillRef.current?.measureInWindow((x) => {
+            pillX.current = x;
+          });
+        }}
+        {...panResponder.panHandlers}
       >
         {barWidth > 0 && (
           <Animated.View
@@ -138,7 +224,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
               tabStyles.blob,
               {
                 width: tabWidth + TAB_PADDING_H,
-                transform: [{ translateX }, { scaleX }],
+                transform: [{ translateX }, { scaleX }, { scale: lensScale }],
               },
             ]}
           />
@@ -181,10 +267,10 @@ export const TabBar = ({ state, descriptors, navigation }) => {
               accessibilityLabel={options.tabBarAccessibilityLabel || `${label} tab`}
               testID={options.tabBarButtonTestID}
               activeOpacity={1}
+              // Finger touches go to the bar's pan responder (hold & drag lens);
+              // onPress still serves screen-reader activation
               onPress={onPress}
               onLongPress={onLongPress}
-              onPressIn={() => magnify(index, MAGNIFY_SCALE)}
-              onPressOut={() => magnify(index, 1)}
               style={tabStyles.tabItem}
             >
               <Animated.View
@@ -228,8 +314,9 @@ export const TabBar = ({ state, descriptors, navigation }) => {
 // The selection bubble sticks out a little above and below the pill
 const LENS_OVERHANG = 6;
 const LENS_RADIUS = TAB_HEIGHT / 2 + LENS_OVERHANG;
-// How much a tab's icon/label grows while pressed
-const MAGNIFY_SCALE = 1.15;
+// While a finger is on the bar the lens bubble grows (the icons keep their size)
+const MAGNIFY_SCALE = 1;
+const LENS_LIFT = 1.25;
 const PILL_RADIUS = 32;
 
 const tabStyles = StyleSheet.create({
