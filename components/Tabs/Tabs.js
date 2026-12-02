@@ -1,51 +1,27 @@
+// Custom JS tab bar — used on Android (and web) only. iOS uses the native
+// UITabBar (system Liquid Glass on iOS 26+), see AppTabs.ios.js.
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
   Keyboard,
-  Platform,
   Text,
   TouchableOpacity,
   View,
   StyleSheet,
 } from "react-native";
 import { Icon } from "react-native-paper";
-import { BlurView } from "expo-blur";
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
-import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "../../styles/theme";
 import { IS_SMALL_PHONE } from "../../utils/responsive";
-import { getCart } from "../../services/cart";
+import { shouldHideTabBar, useCartItemCount } from "./tabBarState";
 
 const ScreenWidth = Dimensions.get("window").width;
 
 // Floating pill tab bar sizing (tighter on small phones)
 const TAB_HEIGHT = IS_SMALL_PHONE ? 46 : 52;
 const TAB_PADDING_H = IS_SMALL_PHONE ? 4 : 8;
-
-// Screens where the tab bar should be hidden
-const HIDDEN_TAB_SCREENS = ['Checkout', 'CheckoutThankYou'];
-
-// Check if any nested navigator is showing a screen that should hide tabs
-function shouldHideTabBar(state) {
-  if (!state) return false;
-
-  const activeRoute = state.routes[state.index];
-
-  // Check if this route's name should hide tabs
-  if (HIDDEN_TAB_SCREENS.includes(activeRoute.name)) {
-    return true;
-  }
-
-  // Check nested navigators (e.g., Cart tab has a stack with Checkout inside)
-  if (activeRoute.state) {
-    return shouldHideTabBar(activeRoute.state);
-  }
-
-  return false;
-}
 
 export const TabBar = ({ state, descriptors, navigation }) => {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -56,11 +32,11 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   const translateX = useRef(new Animated.Value(0)).current;
   const scaleX = useRef(new Animated.Value(1)).current;
   const hasPositioned = useRef(false);
-  // Per-tab scale for the "magnify on touch" effect (used where Liquid Glass isn't available)
+  // Per-tab scale for the "magnify on touch" effect
   const pressScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
 
   const magnify = (index, toValue) => {
-    if (LIQUID_GLASS || !pressScales[index]) return;
+    if (!pressScales[index]) return;
     Animated.spring(pressScales[index], {
       toValue,
       friction: 6,
@@ -109,23 +85,8 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   // Check if we should hide tabs (e.g., during checkout)
   const hideTabBar = shouldHideTabBar(state);
 
-  // Fetch cart to get item count
-  const { data: currentCart } = useQuery({
-    queryKey: ['currentCart'],
-    queryFn: async () => {
-      try {
-        return await getCart();
-      } catch (error) {
-        if (error?.message?.includes('OWNED_CART_NOT_FOUND')) {
-          return null;
-        }
-        return null;
-      }
-    },
-  });
-
-  // Calculate total items in cart
-  const cartItemCount = currentCart?.lineItems?.reduce((acc, item) => acc + item.quantity, 0) || 0;
+  // Total items in cart
+  const cartItemCount = useCartItemCount();
 
   const keyboardDidShow = () => {
     setKeyboardVisible(true);
@@ -170,22 +131,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
         style={tabStyles.pill}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width - 16)}
       >
-        {/* Pill background: Liquid Glass on iOS 26+, frosted blur on older iOS.
-            Android keeps the solid pill — expo-blur's Android blur is experimental. */}
-        {LIQUID_GLASS ? (
-          <GlassView
-            pointerEvents="none"
-            glassEffectStyle="regular"
-            colorScheme="light"
-            style={tabStyles.glassClip}
-          />
-        ) : USE_GLASS ? (
-          <View pointerEvents="none" style={tabStyles.glassClip}>
-            <BlurView intensity={GLASS_INTENSITY} tint="systemThinMaterialLight" style={StyleSheet.absoluteFill} />
-            <View style={tabStyles.glassTint} />
-          </View>
-        ) : null}
-        {!LIQUID_GLASS && barWidth > 0 && (
+        {barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
             style={[
@@ -233,7 +179,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
               accessibilityLabel={options.tabBarAccessibilityLabel || `${label} tab`}
-              testID={options.tabBarTestID}
+              testID={options.tabBarButtonTestID}
               activeOpacity={1}
               onPress={onPress}
               onLongPress={onLongPress}
@@ -274,40 +220,15 @@ export const TabBar = ({ state, descriptors, navigation }) => {
             </TouchableOpacity>
           );
         })}
-        {/* Liquid Glass lens over the active tab: drawn on top so the glass
-            refracts the selected icon beneath it */}
-        {LIQUID_GLASS && barWidth > 0 && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              tabStyles.lens,
-              {
-                width: tabWidth + TAB_PADDING_H,
-                transform: [{ translateX }, { scaleX }],
-              },
-            ]}
-          >
-            <GlassView
-              glassEffectStyle="clear"
-              colorScheme="light"
-              style={[StyleSheet.absoluteFill, { borderRadius: LENS_RADIUS }]}
-            />
-          </Animated.View>
-        )}
       </View>
     </View>
   );
 };
 
-// Real glass on iOS only: Liquid Glass (expo-glass-effect) on iOS 26+,
-// frosted blur (expo-blur) on older iOS
-const USE_GLASS = Platform.OS === 'ios';
-const LIQUID_GLASS = USE_GLASS && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
-// The lens sticks out a little above and below the pill
+// The selection bubble sticks out a little above and below the pill
 const LENS_OVERHANG = 6;
 const LENS_RADIUS = TAB_HEIGHT / 2 + LENS_OVERHANG;
-const GLASS_INTENSITY = 80;
-// How much a tab's icon/label grows while pressed (no-glass fallback)
+// How much a tab's icon/label grows while pressed
 const MAGNIFY_SCALE = 1.15;
 const PILL_RADIUS = 32;
 
@@ -316,8 +237,7 @@ const tabStyles = StyleSheet.create({
     flexDirection: 'row',
     borderRadius: PILL_RADIUS,
     overflow: 'visible',
-    // On iOS the blur supplies the background; a near-transparent fill keeps the shadow rendering
-    backgroundColor: USE_GLASS ? 'rgba(255, 255, 255, 0.01)' : 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
     paddingVertical: 8,
     paddingHorizontal: 8,
     borderWidth: StyleSheet.hairlineWidth,
@@ -327,16 +247,6 @@ const tabStyles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 14,
     elevation: 8,
-  },
-  glassClip: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: PILL_RADIUS,
-    overflow: 'hidden',
-  },
-  glassTint: {
-    ...StyleSheet.absoluteFillObject,
-    // Light wash over the blur so black labels stay readable over dark content
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
   },
   tabItem: {
     flex: 1,
@@ -351,16 +261,8 @@ const tabStyles = StyleSheet.create({
     height: TAB_HEIGHT,
     paddingHorizontal: IS_SMALL_PHONE ? 4 : 8,
   },
-  lens: {
-    position: 'absolute',
-    left: 8,
-    top: 8 - LENS_OVERHANG,
-    height: TAB_HEIGHT + LENS_OVERHANG * 2,
-    borderRadius: LENS_RADIUS,
-  },
-  // Lens-like selection bubble where Liquid Glass isn't available (Android, iOS < 26):
-  // overhangs the pill like the glass lens. No elevation — on Android it would draw
-  // the bubble above the icons — so a fine border gives the edge instead.
+  // Lens-like selection bubble: overhangs the pill. No elevation — on Android
+  // it would draw the bubble above the icons — so a fine border gives the edge instead.
   blob: {
     position: 'absolute',
     left: 8,
