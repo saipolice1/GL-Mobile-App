@@ -1,11 +1,8 @@
-import * as Sentry from "@sentry/react-native";
 import { useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { currentCart } from "@wix/ecom";
 import * as Haptics from 'expo-haptics';
 import * as Linking from "expo-linking";
-import * as SecureStore from "expo-secure-store";
 import { LinearGradient } from "expo-linear-gradient";
 import _, { isInteger } from "lodash";
 import * as React from "react";
@@ -39,40 +36,17 @@ import { IS_TABLET, rs } from "../../../utils/responsive";
 import { SAME_DAY_MIN, FREE_DELIVERY_MIN } from "../../../constants/delivery";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMemberHandler } from "../../../authentication/MemberHandler";
-import { buildCheckoutPrefill } from "../../../utils/checkoutPrefill";
 import { TAB_BAR_CLEARANCE } from "../../../constants/layout";
 import { isSessionExpiredError, friendlyCheckoutError } from "../../../utils/checkoutErrors";
+import {
+  getCart,
+  updateQuantity,
+  removeLineItems,
+  setBuyerNote,
+  prepareCheckoutAndGetRedirect,
+} from "../../../services/cart";
 
 const Stack = createNativeStackNavigator();
-
-// Refresh the Wix session after it expired or was revoked, and persist the new
-// tokens so the next launch doesn't restore the dead session.
-// Throws '__SESSION_EXPIRED__' when a member's refresh token is no longer valid.
-async function refreshWixSession() {
-  const currentTokens = wixCient.auth.getTokens();
-  let newTokens;
-  if (currentTokens?.refreshToken) {
-    try {
-      newTokens = await wixCient.auth.renewToken(currentTokens.refreshToken);
-    } catch (renewErr) {
-      // Refresh token itself is expired (>2 weeks inactive) or revoked — clear stored session
-      console.log('[Checkout] renewToken failed, session fully expired:', renewErr?.message);
-      Sentry.captureException(renewErr, { tags: { step: 'renewToken' } });
-      try { await SecureStore.deleteItemAsync('wixSession'); } catch (_) {}
-      throw new Error('__SESSION_EXPIRED__');
-    }
-  } else {
-    newTokens = await wixCient.auth.generateVisitorTokens();
-  }
-  wixCient.auth.setTokens(newTokens);
-  try {
-    await SecureStore.setItemAsync(
-      'wixSession',
-      JSON.stringify({ tokens: newTokens, clientId: process.env.EXPO_PUBLIC_WIX_CLIENT_ID || '' })
-    );
-  } catch (_) {}
-  return newTokens;
-}
 
 // Animated Checkout Button with gradient and pulse
 const AnimatedCheckoutButton = ({ onPress, disabled, loading, subtotal }) => {
@@ -608,7 +582,7 @@ const SmartDeliveryNote = ({ cartTotal, cartItems = [] }) => {
 function CartView() {
   const queryClient = useQueryClient();
   const navigation = useNavigation();
-  const { firstName, lastName, phone, currentMemberId } = useMemberHandler();
+  const { firstName, lastName, phone, loginEmail, currentMemberId } = useMemberHandler();
   const [checkoutLoading, setCheckoutLoading] = React.useState(false);
   const [selectedProduct, setSelectedProduct] = React.useState(null);
   const [productModalVisible, setProductModalVisible] = React.useState(false);
@@ -637,7 +611,7 @@ function CartView() {
     queryKey: ["currentCart"],
     queryFn: async () => {
       try {
-        return await wixCient.currentCart.getCurrentCart();
+        return await getCart();
       } catch (e) {
         if (e?.message?.includes('OWNED_CART_NOT_FOUND')) {
           return null;
@@ -649,26 +623,17 @@ function CartView() {
 
   // Update quantity mutation
   const updateQuantityMutation = useMutation({
-    mutationFn: async ({ itemId, quantity }) => {
-      if (quantity <= 0) {
-        return wixCient.currentCart.removeLineItemsFromCurrentCart([itemId]);
-      }
-      return wixCient.currentCart.updateCurrentCartLineItemQuantity([
-        { _id: itemId, quantity: Math.round(quantity) },
-      ]);
-    },
-    onSuccess: (response) => {
-      queryClient.setQueryData(["currentCart"], response.cart);
+    mutationFn: ({ itemId, quantity }) => updateQuantity(itemId, quantity),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(["currentCart"], cart);
     },
   });
 
   // Remove item mutation
   const removeMutation = useMutation({
-    mutationFn: async (itemId) => {
-      return wixCient.currentCart.removeLineItemsFromCurrentCart([itemId]);
-    },
-    onSuccess: (response) => {
-      queryClient.setQueryData(["currentCart"], response.cart);
+    mutationFn: (itemId) => removeLineItems([itemId]),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(["currentCart"], cart);
     },
   });
 
@@ -677,100 +642,26 @@ function CartView() {
     mutationFn: async () => {
       setCheckoutLoading(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      // Save delivery note + gift message as buyerNote if provided
+      // Save delivery note + gift message as the cart note if provided
       if (deliveryNote.trim()) {
         try {
-          await wixCient.currentCart.updateCurrentCart({ cartInfo: { buyerNote: deliveryNote.trim() } });
+          await setBuyerNote(deliveryNote.trim());
         } catch (_) {}
       }
 
-      let currentCheckout;
-      try {
-        currentCheckout = await wixCient.currentCart.createCheckoutFromCurrentCart({
-          channelType: currentCart.ChannelType.WEB,
-        });
-      } catch (err) {
-        if (isSessionExpiredError(err)) {
-          // Session expired — refresh silently and retry once
-          console.log('[Checkout] Session expired, refreshing tokens...');
-          try {
-            await refreshWixSession();
-            currentCheckout = await wixCient.currentCart.createCheckoutFromCurrentCart({
-              channelType: currentCart.ChannelType.WEB,
-            });
-          } catch (retryErr) {
-            console.error('[Checkout] Retry after session refresh failed:', retryErr?.message);
-            if (retryErr?.message !== '__SESSION_EXPIRED__') {
-              Sentry.captureException(retryErr, { tags: { step: 'createCheckout_retry' } });
-            }
-            throw retryErr;
-          }
-        } else {
-          console.error('[Checkout] createCheckoutFromCurrentCart failed:', err?.message, err?.response?.data ?? err);
-          Sentry.captureException(err, { tags: { step: 'createCheckout' } });
-          throw err;
-        }
-      }
-
-      // Pre-fill the member's contact details and saved address (always NZ) so
-      // checkout doesn't default to US. Fall back to just the country if that fails.
+      // The member's saved address prefills the hosted checkout (always NZ).
       let savedAddress;
-      try {
-        if (currentMemberId) {
-          try {
-            const raw = await AsyncStorage.getItem(`@saved_addresses_${currentMemberId}`);
-            savedAddress = raw ? JSON.parse(raw)[0] : undefined;
-          } catch (_) {}
-        }
-        await wixCient.checkout.updateCheckout(
-          currentCheckout.checkoutId,
-          buildCheckoutPrefill({
-            savedAddress,
-            contact: { firstName, lastName, phone },
-          })
-        );
-      } catch (_) {
+      if (currentMemberId) {
         try {
-          await wixCient.checkout.updateCheckout(currentCheckout.checkoutId, {
-            shippingAddress: {
-              address: { country: 'NZ' },
-            },
-          });
+          const raw = await AsyncStorage.getItem(`@saved_addresses_${currentMemberId}`);
+          savedAddress = raw ? JSON.parse(raw)[0] : undefined;
         } catch (_) {}
       }
 
-      const createRedirect = () =>
-        wixCient.redirects.createRedirectSession({
-          ecomCheckout: { checkoutId: currentCheckout.checkoutId },
-          callbacks: {
-            thankYouPageUrl: "https://www.graftonliquor.co.nz/store/checkout/thank-you",
-          },
-        });
-
-      let redirectSession;
-      try {
-        ({ redirectSession } = await createRedirect());
-      } catch (err) {
-        if (!isSessionExpiredError(err)) {
-          console.error('[Checkout] createRedirectSession failed:', err?.message, err?.response?.data ?? err);
-          Sentry.captureException(err, { tags: { step: 'createRedirectSession', checkoutId: currentCheckout.checkoutId } });
-          throw err;
-        }
-        // Session no longer active (e.g. revoked) — refresh silently and retry once
-        console.log('[Checkout] Session inactive at redirect, refreshing tokens...');
-        try {
-          await refreshWixSession();
-          ({ redirectSession } = await createRedirect());
-        } catch (retryErr) {
-          console.error('[Checkout] Redirect retry after session refresh failed:', retryErr?.message);
-          if (retryErr?.message !== '__SESSION_EXPIRED__') {
-            Sentry.captureException(retryErr, { tags: { step: 'createRedirectSession_retry', checkoutId: currentCheckout.checkoutId } });
-          }
-          throw retryErr;
-        }
-      }
-
-      return redirectSession;
+      return prepareCheckoutAndGetRedirect({
+        contact: { firstName, lastName, phone, email: loginEmail },
+        savedAddress,
+      });
     },
     onSuccess: (redirectSession) => {
       setCheckoutLoading(false);

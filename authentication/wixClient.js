@@ -1,7 +1,7 @@
 import { createClient, OAuthStrategy } from "@wix/sdk";
 import { products, collections } from "@wix/stores";
 import { members } from "@wix/members";
-import { currentCart, checkout, currentCartV2, cartV2, orders } from "@wix/ecom";
+import { currentCartV2, cartV2, orders } from "@wix/ecom";
 import { redirects } from "@wix/redirects";
 import { applyTobaccoFilter } from "../utils/restrictedProducts";
 
@@ -15,8 +15,6 @@ export const wixCient = createClient({
     products,
     collections,
     members,
-    currentCart,
-    checkout,
     currentCartV2,
     cartV2,
     redirects,
