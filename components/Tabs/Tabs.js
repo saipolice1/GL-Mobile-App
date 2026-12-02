@@ -56,6 +56,18 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   const translateX = useRef(new Animated.Value(0)).current;
   const scaleX = useRef(new Animated.Value(1)).current;
   const hasPositioned = useRef(false);
+  // Per-tab scale for the "magnify on touch" effect (used where Liquid Glass isn't available)
+  const pressScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
+
+  const magnify = (index, toValue) => {
+    if (LIQUID_GLASS || !pressScales[index]) return;
+    Animated.spring(pressScales[index], {
+      toValue,
+      friction: 6,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const tabWidth = barWidth > 0 ? barWidth / state.routes.length : 0;
 
@@ -225,9 +237,16 @@ export const TabBar = ({ state, descriptors, navigation }) => {
               activeOpacity={1}
               onPress={onPress}
               onLongPress={onLongPress}
+              onPressIn={() => magnify(index, MAGNIFY_SCALE)}
+              onPressOut={() => magnify(index, 1)}
               style={tabStyles.tabItem}
             >
-              <View style={tabStyles.tabInner}>
+              <Animated.View
+                style={[
+                  tabStyles.tabInner,
+                  pressScales[index] && { transform: [{ scale: pressScales[index] }] },
+                ]}
+              >
                 <View style={{ position: 'relative' }}>
                   <Icon
                     size={ScreenWidth * 0.06}
@@ -251,7 +270,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
                 >
                   {label}
                 </Text>
-              </View>
+              </Animated.View>
             </TouchableOpacity>
           );
         })}
@@ -288,12 +307,15 @@ const LIQUID_GLASS = USE_GLASS && isLiquidGlassAvailable() && isGlassEffectAPIAv
 const LENS_OVERHANG = 6;
 const LENS_RADIUS = TAB_HEIGHT / 2 + LENS_OVERHANG;
 const GLASS_INTENSITY = 80;
+// How much a tab's icon/label grows while pressed (no-glass fallback)
+const MAGNIFY_SCALE = 1.15;
 const PILL_RADIUS = 32;
 
 const tabStyles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     borderRadius: PILL_RADIUS,
+    overflow: 'visible',
     // On iOS the blur supplies the background; a near-transparent fill keeps the shadow rendering
     backgroundColor: USE_GLASS ? 'rgba(255, 255, 255, 0.01)' : 'rgba(255, 255, 255, 0.96)',
     paddingVertical: 8,
@@ -336,13 +358,22 @@ const tabStyles = StyleSheet.create({
     height: TAB_HEIGHT + LENS_OVERHANG * 2,
     borderRadius: LENS_RADIUS,
   },
+  // Lens-like selection bubble where Liquid Glass isn't available (Android, iOS < 26):
+  // overhangs the pill like the glass lens. No elevation — on Android it would draw
+  // the bubble above the icons — so a fine border gives the edge instead.
   blob: {
     position: 'absolute',
     left: 8,
-    top: 8,
-    height: TAB_HEIGHT,
-    borderRadius: TAB_HEIGHT / 2,
-    backgroundColor: 'rgba(0, 0, 0, 0.055)',
+    top: 8 - LENS_OVERHANG,
+    height: TAB_HEIGHT + LENS_OVERHANG * 2,
+    borderRadius: LENS_RADIUS,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.10)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
   },
   badge: {
     position: 'absolute',
