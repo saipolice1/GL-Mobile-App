@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Icon } from "react-native-paper";
 import { BlurView } from "expo-blur";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "../../styles/theme";
@@ -157,15 +158,22 @@ export const TabBar = ({ state, descriptors, navigation }) => {
         style={tabStyles.pill}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width - 16)}
       >
-        {/* Frosted glass behind the tabs (iOS). Android keeps the solid pill —
-            expo-blur's Android blur is experimental and expensive. */}
-        {USE_GLASS && (
+        {/* Pill background: Liquid Glass on iOS 26+, frosted blur on older iOS.
+            Android keeps the solid pill — expo-blur's Android blur is experimental. */}
+        {LIQUID_GLASS ? (
+          <GlassView
+            pointerEvents="none"
+            glassEffectStyle="regular"
+            colorScheme="light"
+            style={tabStyles.glassClip}
+          />
+        ) : USE_GLASS ? (
           <View pointerEvents="none" style={tabStyles.glassClip}>
             <BlurView intensity={GLASS_INTENSITY} tint="systemThinMaterialLight" style={StyleSheet.absoluteFill} />
             <View style={tabStyles.glassTint} />
           </View>
-        )}
-        {barWidth > 0 && (
+        ) : null}
+        {!LIQUID_GLASS && barWidth > 0 && (
           <Animated.View
             pointerEvents="none"
             style={[
@@ -247,13 +255,38 @@ export const TabBar = ({ state, descriptors, navigation }) => {
             </TouchableOpacity>
           );
         })}
+        {/* Liquid Glass lens over the active tab: drawn on top so the glass
+            refracts the selected icon beneath it */}
+        {LIQUID_GLASS && barWidth > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              tabStyles.lens,
+              {
+                width: tabWidth + TAB_PADDING_H,
+                transform: [{ translateX }, { scaleX }],
+              },
+            ]}
+          >
+            <GlassView
+              glassEffectStyle="clear"
+              colorScheme="light"
+              style={[StyleSheet.absoluteFill, { borderRadius: LENS_RADIUS }]}
+            />
+          </Animated.View>
+        )}
       </View>
     </View>
   );
 };
 
-// Real glass via expo-blur on iOS only
+// Real glass on iOS only: Liquid Glass (expo-glass-effect) on iOS 26+,
+// frosted blur (expo-blur) on older iOS
 const USE_GLASS = Platform.OS === 'ios';
+const LIQUID_GLASS = USE_GLASS && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+// The lens sticks out a little above and below the pill
+const LENS_OVERHANG = 6;
+const LENS_RADIUS = TAB_HEIGHT / 2 + LENS_OVERHANG;
 const GLASS_INTENSITY = 80;
 const PILL_RADIUS = 32;
 
@@ -295,6 +328,13 @@ const tabStyles = StyleSheet.create({
     minWidth: IS_SMALL_PHONE ? 0 : 66,
     height: TAB_HEIGHT,
     paddingHorizontal: IS_SMALL_PHONE ? 4 : 8,
+  },
+  lens: {
+    position: 'absolute',
+    left: 8,
+    top: 8 - LENS_OVERHANG,
+    height: TAB_HEIGHT + LENS_OVERHANG * 2,
+    borderRadius: LENS_RADIUS,
   },
   blob: {
     position: 'absolute',
