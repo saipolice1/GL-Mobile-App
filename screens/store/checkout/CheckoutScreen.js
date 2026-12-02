@@ -19,7 +19,8 @@ export function CheckoutScreen({ navigation, route }) {
 
   const goBack = () => {
     webviewRef.current?.stopLoading();
-    if (cameFrom && cameFrom !== "CartView") {
+    // From the cart stack (CartView / CheckoutDetails) just step back.
+    if (cameFrom && cameFrom !== "CartView" && cameFrom !== Routes.CheckoutDetails) {
       navigation.navigate(cameFrom);
     } else {
       navigation.goBack();
