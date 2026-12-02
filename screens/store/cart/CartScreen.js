@@ -1,4 +1,4 @@
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from 'expo-haptics';
@@ -44,6 +44,9 @@ import {
   removeLineItems,
   setBuyerNote,
   prepareCheckoutAndGetRedirect,
+  getStockProblems,
+  fixStockProblems,
+  STOCK_PROBLEMS,
 } from "../../../services/cart";
 
 const Stack = createNativeStackNavigator();
@@ -327,6 +330,7 @@ const CartItemCard = ({ item, currency, onUpdateQuantity, onRemove, isUpdating, 
   const wixImageUrl = item.image || item.media?.mainMedia?.image?.url || '';
   const price = Number.parseFloat(item.price?.amount) || 0;
   const total = price * item.quantity;
+  const stockProblem = getStockProblems({ lineItems: [item] })[0];
   
   // Entrance animation
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -396,6 +400,13 @@ const CartItemCard = ({ item, currency, onUpdateQuantity, onRemove, isUpdating, 
           <Text style={cartStyles.itemName} numberOfLines={2}>{item.productName?.translated || 'Product'}</Text>
         </TouchableOpacity>
         <Text style={cartStyles.itemPrice}>${price.toFixed(2)} each</Text>
+        {stockProblem && (
+          <Text style={cartStyles.stockWarning}>
+            {stockProblem.available === 0
+              ? 'Sold out — remove to check out'
+              : `Only ${stockProblem.available} left`}
+          </Text>
+        )}
         
         <View style={cartStyles.quantityRow}>
           <View style={cartStyles.quantityControls}>
@@ -621,6 +632,13 @@ function CartView() {
     },
   });
 
+  // Refresh the cart (incl. live stock) whenever the cart tab is opened
+  useFocusEffect(
+    React.useCallback(() => {
+      cartQuery.refetch();
+    }, [])
+  );
+
   // Update quantity mutation
   const updateQuantityMutation = useMutation({
     mutationFn: ({ itemId, quantity }) => updateQuantity(itemId, quantity),
@@ -674,6 +692,31 @@ function CartView() {
     },
     onError: (error) => {
       setCheckoutLoading(false);
+      if (error?.message === STOCK_PROBLEMS) {
+        const lines = error.problems
+          .map((p) => (p.available === 0 ? `• ${p.name} — sold out` : `• ${p.name} — only ${p.available} left`))
+          .join('\n');
+        queryClient.invalidateQueries({ queryKey: ["currentCart"] });
+        Alert.alert(
+          'Some items are no longer available',
+          `${lines}\n\nUpdate your cart to continue to checkout.`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Update cart',
+              onPress: async () => {
+                try {
+                  const cart = await fixStockProblems(error.problems);
+                  queryClient.setQueryData(["currentCart"], cart);
+                } catch (e) {
+                  queryClient.invalidateQueries({ queryKey: ["currentCart"] });
+                }
+              },
+            },
+          ]
+        );
+        return;
+      }
       if (error?.message === '__SESSION_EXPIRED__' || isSessionExpiredError(error)) {
         Alert.alert(
           'Session Expired',
@@ -967,6 +1010,13 @@ const cartStyles = StyleSheet.create({
   itemPrice: {
     fontSize: 12,
     color: theme.colors.textMuted,
+    marginBottom: 8,
+  },
+  stockWarning: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.error,
+    marginTop: -4,
     marginBottom: 8,
   },
   quantityRow: {
