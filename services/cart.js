@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react-native";
+import * as SecureStore from "expo-secure-store";
 import { cartV2, currentCartV2 } from "@wix/ecom";
 import { wixCient } from "../authentication/wixClient";
 import { refreshWixSession } from "../authentication/refreshWixSession";
@@ -211,6 +212,45 @@ export async function setBuyerNote(note) {
   return normaliseCart(cart);
 }
 
+// ── Stock check ─────────────────────────────────────────────────────────────
+
+// Lines that can't be checked out as they are: sold out / removed (available 0)
+// or more requested than is left. Works on a normalised cart.
+export function getStockProblems(cart) {
+  return (cart?.lineItems ?? []).flatMap((item) => {
+    const { status, quantityAvailable } = item.availability ?? {};
+    const name = item.productName?.translated || item.productName?.original || 'An item';
+    if (status === 'NOT_AVAILABLE' || status === 'NOT_FOUND' || quantityAvailable === 0) {
+      return [{ lineItemId: item._id, name, available: 0 }];
+    }
+    if (quantityAvailable != null && item.quantity > quantityAvailable) {
+      return [{ lineItemId: item._id, name, available: quantityAvailable }];
+    }
+    return [];
+  });
+}
+
+// Thrown by prepareCheckoutAndGetRedirect when the cart has stock problems.
+export const STOCK_PROBLEMS = '__STOCK_PROBLEMS__';
+
+function stockError(problems) {
+  const err = new Error(STOCK_PROBLEMS);
+  err.problems = problems;
+  return err;
+}
+
+// Removes sold-out lines and lowers quantities to what's left. Returns the cart.
+export async function fixStockProblems(problems) {
+  const soldOut = problems.filter((p) => p.available === 0).map((p) => p.lineItemId);
+  for (const p of problems.filter((p) => p.available > 0)) {
+    await updateQuantity(p.lineItemId, p.available);
+  }
+  if (soldOut.length > 0) {
+    await removeLineItems(soldOut);
+  }
+  return getCart();
+}
+
 // ── Checkout ────────────────────────────────────────────────────────────────
 
 // Runs a checkout step; if the Wix session expired or is no longer active,
@@ -230,6 +270,13 @@ async function withSessionRetry(step, fn, tags = {}) {
       await refreshWixSession();
       return await fn();
     } catch (retryErr) {
+      // Still "not active" after a successful token refresh: the Wix session behind the
+      // login is gone (e.g. ended on the website). Clear it so the member logs in again.
+      if (isSessionExpiredError(retryErr)) {
+        console.log(`[Checkout] Session still inactive at ${step} after refresh — login required`);
+        try { await SecureStore.deleteItemAsync('wixSession'); } catch (_) {}
+        throw new Error('__SESSION_EXPIRED__');
+      }
       console.error(`[Checkout] ${step} retry after session refresh failed:`, retryErr?.message);
       if (retryErr?.message !== '__SESSION_EXPIRED__') {
         Sentry.captureException(retryErr, { tags: { step: `${step}_retry`, ...tags } });
@@ -278,6 +325,13 @@ export async function prepareCheckoutAndGetRedirect({ contact, savedAddress } = 
   });
   if (!cart?.lineItems?.length) {
     throw new Error('Your cart is empty.');
+  }
+
+  // Don't send sold-out or over-stock items to the hosted checkout — it would
+  // just block the order ("One or more of your items are sold out").
+  const problems = getStockProblems(normaliseCart(cart));
+  if (problems.length > 0) {
+    throw stockError(problems);
   }
 
   await prefillCart(cart, { contact, savedAddress });
