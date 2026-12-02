@@ -254,7 +254,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
 
 // Real glass via expo-blur on iOS only
 const USE_GLASS = Platform.OS === 'ios';
-const GLASS_INTENSITY = 60;
+const GLASS_INTENSITY = 80;
 const PILL_RADIUS = 32;
 
 const tabStyles = StyleSheet.create({
@@ -281,7 +281,7 @@ const tabStyles = StyleSheet.create({
   glassTint: {
     ...StyleSheet.absoluteFillObject,
     // Light wash over the blur so black labels stay readable over dark content
-    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
   },
   tabItem: {
     flex: 1,
