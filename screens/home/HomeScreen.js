@@ -24,6 +24,7 @@ import { NotificationsModal } from '../../components/Notifications/Notifications
 import { ViewAllModal } from '../../components/ViewAllModal/ViewAllModal';
 import { theme } from '../../styles/theme';
 import { wixCient } from '../../authentication/wixClient';
+import { getCart } from '../../services/cart';
 import { getBestSellers, getBestSellersAlgorithmId, getRecommendations } from '../../utils/wixRecommendations';
 import { 
   getCachedProducts, 
@@ -77,7 +78,7 @@ export const HomeScreen = ({ navigation }) => {
     queryKey: ['currentCart'],
     queryFn: async () => {
       try {
-        return await wixCient.currentCart.getCurrentCart();
+        return await getCart();
       } catch (error) {
         // Cart not found is OK
         if (error?.message?.includes('OWNED_CART_NOT_FOUND')) {

@@ -1,11 +1,8 @@
-import * as Sentry from "@sentry/react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { currentCart } from "@wix/ecom";
 import * as Haptics from 'expo-haptics';
 import * as Linking from "expo-linking";
-import * as SecureStore from "expo-secure-store";
 import { LinearGradient } from "expo-linear-gradient";
 import _, { isInteger } from "lodash";
 import * as React from "react";
@@ -39,40 +36,20 @@ import { IS_TABLET, rs } from "../../../utils/responsive";
 import { SAME_DAY_MIN, FREE_DELIVERY_MIN } from "../../../constants/delivery";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMemberHandler } from "../../../authentication/MemberHandler";
-import { buildCheckoutPrefill } from "../../../utils/checkoutPrefill";
 import { TAB_BAR_CLEARANCE } from "../../../constants/layout";
 import { isSessionExpiredError, friendlyCheckoutError } from "../../../utils/checkoutErrors";
+import {
+  getCart,
+  updateQuantity,
+  removeLineItems,
+  setBuyerNote,
+  prepareCheckoutAndGetRedirect,
+  getStockProblems,
+  fixStockProblems,
+  STOCK_PROBLEMS,
+} from "../../../services/cart";
 
 const Stack = createNativeStackNavigator();
-
-// Refresh the Wix session after it expired or was revoked, and persist the new
-// tokens so the next launch doesn't restore the dead session.
-// Throws '__SESSION_EXPIRED__' when a member's refresh token is no longer valid.
-async function refreshWixSession() {
-  const currentTokens = wixCient.auth.getTokens();
-  let newTokens;
-  if (currentTokens?.refreshToken) {
-    try {
-      newTokens = await wixCient.auth.renewToken(currentTokens.refreshToken);
-    } catch (renewErr) {
-      // Refresh token itself is expired (>2 weeks inactive) or revoked — clear stored session
-      console.log('[Checkout] renewToken failed, session fully expired:', renewErr?.message);
-      Sentry.captureException(renewErr, { tags: { step: 'renewToken' } });
-      try { await SecureStore.deleteItemAsync('wixSession'); } catch (_) {}
-      throw new Error('__SESSION_EXPIRED__');
-    }
-  } else {
-    newTokens = await wixCient.auth.generateVisitorTokens();
-  }
-  wixCient.auth.setTokens(newTokens);
-  try {
-    await SecureStore.setItemAsync(
-      'wixSession',
-      JSON.stringify({ tokens: newTokens, clientId: process.env.EXPO_PUBLIC_WIX_CLIENT_ID || '' })
-    );
-  } catch (_) {}
-  return newTokens;
-}
 
 // Animated Checkout Button with gradient and pulse
 const AnimatedCheckoutButton = ({ onPress, disabled, loading, subtotal }) => {
@@ -353,6 +330,7 @@ const CartItemCard = ({ item, currency, onUpdateQuantity, onRemove, isUpdating, 
   const wixImageUrl = item.image || item.media?.mainMedia?.image?.url || '';
   const price = Number.parseFloat(item.price?.amount) || 0;
   const total = price * item.quantity;
+  const stockProblem = getStockProblems({ lineItems: [item] })[0];
   
   // Entrance animation
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -422,6 +400,13 @@ const CartItemCard = ({ item, currency, onUpdateQuantity, onRemove, isUpdating, 
           <Text style={cartStyles.itemName} numberOfLines={2}>{item.productName?.translated || 'Product'}</Text>
         </TouchableOpacity>
         <Text style={cartStyles.itemPrice}>${price.toFixed(2)} each</Text>
+        {stockProblem && (
+          <Text style={cartStyles.stockWarning}>
+            {stockProblem.available === 0
+              ? 'Sold out — remove to check out'
+              : `Only ${stockProblem.available} left`}
+          </Text>
+        )}
         
         <View style={cartStyles.quantityRow}>
           <View style={cartStyles.quantityControls}>
@@ -457,7 +442,7 @@ const CartItemCard = ({ item, currency, onUpdateQuantity, onRemove, isUpdating, 
         accessibilityLabel="Remove item from cart"
         onPress={onRemove}
       >
-        <Ionicons name="trash-outline" size={20} color={theme.colors.textMuted} />
+        <Ionicons name="trash-outline" size={20} color={theme.colors.text} />
       </TouchableOpacity>
     </Animated.View>
   );
@@ -577,7 +562,7 @@ const SmartDeliveryNote = ({ cartTotal, cartItems = [] }) => {
       // Under $80
       return {
         icon: 'storefront-outline',
-        color: theme.colors.textMuted,
+        color: theme.colors.amber,
         title: 'In-store pickup available',
         subtitle: hasSpiritsOrWines
           ? `Add $${(SAME_DAY_MIN - cartTotal).toFixed(2)} for delivery options • Standard shipping also available for spirits & wines`
@@ -608,7 +593,7 @@ const SmartDeliveryNote = ({ cartTotal, cartItems = [] }) => {
 function CartView() {
   const queryClient = useQueryClient();
   const navigation = useNavigation();
-  const { firstName, lastName, phone, currentMemberId } = useMemberHandler();
+  const { firstName, lastName, phone, loginEmail, currentMemberId } = useMemberHandler();
   const [checkoutLoading, setCheckoutLoading] = React.useState(false);
   const [selectedProduct, setSelectedProduct] = React.useState(null);
   const [productModalVisible, setProductModalVisible] = React.useState(false);
@@ -637,7 +622,7 @@ function CartView() {
     queryKey: ["currentCart"],
     queryFn: async () => {
       try {
-        return await wixCient.currentCart.getCurrentCart();
+        return await getCart();
       } catch (e) {
         if (e?.message?.includes('OWNED_CART_NOT_FOUND')) {
           return null;
@@ -647,28 +632,26 @@ function CartView() {
     },
   });
 
+  // Refresh the cart (incl. live stock) whenever the cart tab is opened
+  useFocusEffect(
+    React.useCallback(() => {
+      cartQuery.refetch();
+    }, [])
+  );
+
   // Update quantity mutation
   const updateQuantityMutation = useMutation({
-    mutationFn: async ({ itemId, quantity }) => {
-      if (quantity <= 0) {
-        return wixCient.currentCart.removeLineItemsFromCurrentCart([itemId]);
-      }
-      return wixCient.currentCart.updateCurrentCartLineItemQuantity([
-        { _id: itemId, quantity: Math.round(quantity) },
-      ]);
-    },
-    onSuccess: (response) => {
-      queryClient.setQueryData(["currentCart"], response.cart);
+    mutationFn: ({ itemId, quantity }) => updateQuantity(itemId, quantity),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(["currentCart"], cart);
     },
   });
 
   // Remove item mutation
   const removeMutation = useMutation({
-    mutationFn: async (itemId) => {
-      return wixCient.currentCart.removeLineItemsFromCurrentCart([itemId]);
-    },
-    onSuccess: (response) => {
-      queryClient.setQueryData(["currentCart"], response.cart);
+    mutationFn: (itemId) => removeLineItems([itemId]),
+    onSuccess: (cart) => {
+      queryClient.setQueryData(["currentCart"], cart);
     },
   });
 
@@ -677,100 +660,26 @@ function CartView() {
     mutationFn: async () => {
       setCheckoutLoading(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      // Save delivery note + gift message as buyerNote if provided
+      // Save delivery note + gift message as the cart note if provided
       if (deliveryNote.trim()) {
         try {
-          await wixCient.currentCart.updateCurrentCart({ cartInfo: { buyerNote: deliveryNote.trim() } });
+          await setBuyerNote(deliveryNote.trim());
         } catch (_) {}
       }
 
-      let currentCheckout;
-      try {
-        currentCheckout = await wixCient.currentCart.createCheckoutFromCurrentCart({
-          channelType: currentCart.ChannelType.WEB,
-        });
-      } catch (err) {
-        if (isSessionExpiredError(err)) {
-          // Session expired — refresh silently and retry once
-          console.log('[Checkout] Session expired, refreshing tokens...');
-          try {
-            await refreshWixSession();
-            currentCheckout = await wixCient.currentCart.createCheckoutFromCurrentCart({
-              channelType: currentCart.ChannelType.WEB,
-            });
-          } catch (retryErr) {
-            console.error('[Checkout] Retry after session refresh failed:', retryErr?.message);
-            if (retryErr?.message !== '__SESSION_EXPIRED__') {
-              Sentry.captureException(retryErr, { tags: { step: 'createCheckout_retry' } });
-            }
-            throw retryErr;
-          }
-        } else {
-          console.error('[Checkout] createCheckoutFromCurrentCart failed:', err?.message, err?.response?.data ?? err);
-          Sentry.captureException(err, { tags: { step: 'createCheckout' } });
-          throw err;
-        }
-      }
-
-      // Pre-fill the member's contact details and saved address (always NZ) so
-      // checkout doesn't default to US. Fall back to just the country if that fails.
+      // The member's saved address prefills the hosted checkout (always NZ).
       let savedAddress;
-      try {
-        if (currentMemberId) {
-          try {
-            const raw = await AsyncStorage.getItem(`@saved_addresses_${currentMemberId}`);
-            savedAddress = raw ? JSON.parse(raw)[0] : undefined;
-          } catch (_) {}
-        }
-        await wixCient.checkout.updateCheckout(
-          currentCheckout.checkoutId,
-          buildCheckoutPrefill({
-            savedAddress,
-            contact: { firstName, lastName, phone },
-          })
-        );
-      } catch (_) {
+      if (currentMemberId) {
         try {
-          await wixCient.checkout.updateCheckout(currentCheckout.checkoutId, {
-            shippingAddress: {
-              address: { country: 'NZ' },
-            },
-          });
+          const raw = await AsyncStorage.getItem(`@saved_addresses_${currentMemberId}`);
+          savedAddress = raw ? JSON.parse(raw)[0] : undefined;
         } catch (_) {}
       }
 
-      const createRedirect = () =>
-        wixCient.redirects.createRedirectSession({
-          ecomCheckout: { checkoutId: currentCheckout.checkoutId },
-          callbacks: {
-            thankYouPageUrl: "https://www.graftonliquor.co.nz/store/checkout/thank-you",
-          },
-        });
-
-      let redirectSession;
-      try {
-        ({ redirectSession } = await createRedirect());
-      } catch (err) {
-        if (!isSessionExpiredError(err)) {
-          console.error('[Checkout] createRedirectSession failed:', err?.message, err?.response?.data ?? err);
-          Sentry.captureException(err, { tags: { step: 'createRedirectSession', checkoutId: currentCheckout.checkoutId } });
-          throw err;
-        }
-        // Session no longer active (e.g. revoked) — refresh silently and retry once
-        console.log('[Checkout] Session inactive at redirect, refreshing tokens...');
-        try {
-          await refreshWixSession();
-          ({ redirectSession } = await createRedirect());
-        } catch (retryErr) {
-          console.error('[Checkout] Redirect retry after session refresh failed:', retryErr?.message);
-          if (retryErr?.message !== '__SESSION_EXPIRED__') {
-            Sentry.captureException(retryErr, { tags: { step: 'createRedirectSession_retry', checkoutId: currentCheckout.checkoutId } });
-          }
-          throw retryErr;
-        }
-      }
-
-      return redirectSession;
+      return prepareCheckoutAndGetRedirect({
+        contact: { firstName, lastName, phone, email: loginEmail },
+        savedAddress,
+      });
     },
     onSuccess: (redirectSession) => {
       setCheckoutLoading(false);
@@ -783,6 +692,31 @@ function CartView() {
     },
     onError: (error) => {
       setCheckoutLoading(false);
+      if (error?.message === STOCK_PROBLEMS) {
+        const lines = error.problems
+          .map((p) => (p.available === 0 ? `• ${p.name} — sold out` : `• ${p.name} — only ${p.available} left`))
+          .join('\n');
+        queryClient.invalidateQueries({ queryKey: ["currentCart"] });
+        Alert.alert(
+          'Some items are no longer available',
+          `${lines}\n\nUpdate your cart to continue to checkout.`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Update cart',
+              onPress: async () => {
+                try {
+                  const cart = await fixStockProblems(error.problems);
+                  queryClient.setQueryData(["currentCart"], cart);
+                } catch (e) {
+                  queryClient.invalidateQueries({ queryKey: ["currentCart"] });
+                }
+              },
+            },
+          ]
+        );
+        return;
+      }
       if (error?.message === '__SESSION_EXPIRED__' || isSessionExpiredError(error)) {
         Alert.alert(
           'Session Expired',
@@ -894,11 +828,11 @@ function CartView() {
           <View style={cartStyles.notesSection}>
             <Text style={cartStyles.notesSectionTitle}>Order Notes (optional)</Text>
             <View style={cartStyles.noteInputWrapper}>
-              <Ionicons name="bicycle-outline" size={18} color={theme.colors.textMuted} style={{ marginTop: 2 }} />
+              <Ionicons name="bicycle-outline" size={18} color={theme.colors.text} style={{ marginTop: 2 }} />
               <TextInput
                 style={cartStyles.noteInput}
                 placeholder="Delivery instructions (e.g. leave at door)"
-                placeholderTextColor={theme.colors.textMuted}
+                placeholderTextColor={theme.colors.textSecondary}
                 value={deliveryNote}
                 onChangeText={setDeliveryNote}
                 multiline
@@ -937,9 +871,9 @@ function CartView() {
               borderWidth: 1,
               borderColor: theme.colors.border,
             }}>
-              <Text style={{ fontSize: 13, color: theme.colors.textMuted }}>or 4 payments of </Text>
+              <Text style={{ fontSize: 13, color: theme.colors.text }}>or 4 payments of </Text>
               <Text style={{ fontSize: 13, color: theme.colors.text, fontWeight: '700' }}>NZ ${(subtotal / 4).toFixed(2)}</Text>
-              <Text style={{ fontSize: 13, color: theme.colors.textMuted }}> with </Text>
+              <Text style={{ fontSize: 13, color: theme.colors.text }}> with </Text>
               <Image
                 source={{ uri: 'https://static.afterpay.com/integration/product-page/logo-afterpay-colour.png' }}
                 style={{ width: 70, height: 16, resizeMode: 'contain' }}
@@ -958,7 +892,7 @@ function CartView() {
           />
         
           <Text style={cartStyles.secureText}>
-            <Ionicons name="shield-checkmark" size={12} color={theme.colors.textMuted} /> Secure checkout
+            <Ionicons name="shield-checkmark" size={12} color={theme.colors.text} /> Secure checkout
           </Text>
         </View>
       </KeyboardAvoidingView>
@@ -984,7 +918,7 @@ const cartStyles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 14,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginTop: 2,
   },
   scrollView: {
@@ -996,7 +930,7 @@ const cartStyles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
   },
   // Delivery Progress
   deliveryContainer: {
@@ -1075,7 +1009,14 @@ const cartStyles = StyleSheet.create({
   },
   itemPrice: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
+    marginBottom: 8,
+  },
+  stockWarning: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.error,
+    marginTop: -4,
     marginBottom: 8,
   },
   quantityRow: {
@@ -1134,12 +1075,12 @@ const cartStyles = StyleSheet.create({
   },
   deliveryNoteSubtitle: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     lineHeight: 16,
   },
   deliveryNoteText: {
     fontSize: 13,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginLeft: 10,
     flex: 1,
   },
@@ -1157,7 +1098,7 @@ const cartStyles = StyleSheet.create({
   notesSectionTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginBottom: 10,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -1243,7 +1184,7 @@ const cartStyles = StyleSheet.create({
   },
   secureText: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     textAlign: 'center',
     marginTop: 12,
   },
@@ -1262,7 +1203,7 @@ const cartStyles = StyleSheet.create({
   },
   emptySubtitle: {
     fontSize: 14,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginTop: 8,
     textAlign: 'center',
   },

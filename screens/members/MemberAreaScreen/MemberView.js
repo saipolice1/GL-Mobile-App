@@ -18,6 +18,7 @@ import { theme } from "../../../styles/theme";
 import { useMemberHandler } from "../../../authentication/MemberHandler";
 import { useWixSession } from "../../../authentication/session";
 import { wixCient } from "../../../authentication/wixClient";
+import { addToCart } from "../../../services/cart";
 import { DismissKeyboardScrollView } from "../../../components/DismissKeyboardHOC/DismissKeyboardScrollView";
 import { ErrorView } from "../../../components/ErrorView/ErrorView";
 import { LoadingIndicator } from "../../../components/LoadingIndicator/LoadingIndicator";
@@ -192,7 +193,7 @@ const Orders = ({ navigation }) => {
         Alert.alert('Cannot Reorder', 'No reorderable items found.');
         return;
       }
-      await wixCient.currentCart.addToCurrentCart({ lineItems });
+      await addToCart(lineItems);
       queryClient.invalidateQueries({ queryKey: ['currentCart'] });
       Alert.alert('Added to Cart', `${lineItems.length} item${lineItems.length !== 1 ? 's' : ''} added to your cart.`);
     } catch (e) {
