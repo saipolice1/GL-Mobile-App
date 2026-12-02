@@ -442,7 +442,7 @@ const CartItemCard = ({ item, currency, onUpdateQuantity, onRemove, isUpdating, 
         accessibilityLabel="Remove item from cart"
         onPress={onRemove}
       >
-        <Ionicons name="trash-outline" size={20} color={theme.colors.textMuted} />
+        <Ionicons name="trash-outline" size={20} color={theme.colors.text} />
       </TouchableOpacity>
     </Animated.View>
   );
@@ -562,7 +562,7 @@ const SmartDeliveryNote = ({ cartTotal, cartItems = [] }) => {
       // Under $80
       return {
         icon: 'storefront-outline',
-        color: theme.colors.textMuted,
+        color: theme.colors.amber,
         title: 'In-store pickup available',
         subtitle: hasSpiritsOrWines
           ? `Add $${(SAME_DAY_MIN - cartTotal).toFixed(2)} for delivery options • Standard shipping also available for spirits & wines`
@@ -828,11 +828,11 @@ function CartView() {
           <View style={cartStyles.notesSection}>
             <Text style={cartStyles.notesSectionTitle}>Order Notes (optional)</Text>
             <View style={cartStyles.noteInputWrapper}>
-              <Ionicons name="bicycle-outline" size={18} color={theme.colors.textMuted} style={{ marginTop: 2 }} />
+              <Ionicons name="bicycle-outline" size={18} color={theme.colors.text} style={{ marginTop: 2 }} />
               <TextInput
                 style={cartStyles.noteInput}
                 placeholder="Delivery instructions (e.g. leave at door)"
-                placeholderTextColor={theme.colors.textMuted}
+                placeholderTextColor={theme.colors.textSecondary}
                 value={deliveryNote}
                 onChangeText={setDeliveryNote}
                 multiline
@@ -871,9 +871,9 @@ function CartView() {
               borderWidth: 1,
               borderColor: theme.colors.border,
             }}>
-              <Text style={{ fontSize: 13, color: theme.colors.textMuted }}>or 4 payments of </Text>
+              <Text style={{ fontSize: 13, color: theme.colors.text }}>or 4 payments of </Text>
               <Text style={{ fontSize: 13, color: theme.colors.text, fontWeight: '700' }}>NZ ${(subtotal / 4).toFixed(2)}</Text>
-              <Text style={{ fontSize: 13, color: theme.colors.textMuted }}> with </Text>
+              <Text style={{ fontSize: 13, color: theme.colors.text }}> with </Text>
               <Image
                 source={{ uri: 'https://static.afterpay.com/integration/product-page/logo-afterpay-colour.png' }}
                 style={{ width: 70, height: 16, resizeMode: 'contain' }}
@@ -892,7 +892,7 @@ function CartView() {
           />
         
           <Text style={cartStyles.secureText}>
-            <Ionicons name="shield-checkmark" size={12} color={theme.colors.textMuted} /> Secure checkout
+            <Ionicons name="shield-checkmark" size={12} color={theme.colors.text} /> Secure checkout
           </Text>
         </View>
       </KeyboardAvoidingView>
@@ -918,7 +918,7 @@ const cartStyles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 14,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginTop: 2,
   },
   scrollView: {
@@ -930,7 +930,7 @@ const cartStyles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
   },
   // Delivery Progress
   deliveryContainer: {
@@ -1009,7 +1009,7 @@ const cartStyles = StyleSheet.create({
   },
   itemPrice: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginBottom: 8,
   },
   stockWarning: {
@@ -1075,12 +1075,12 @@ const cartStyles = StyleSheet.create({
   },
   deliveryNoteSubtitle: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     lineHeight: 16,
   },
   deliveryNoteText: {
     fontSize: 13,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginLeft: 10,
     flex: 1,
   },
@@ -1098,7 +1098,7 @@ const cartStyles = StyleSheet.create({
   notesSectionTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginBottom: 10,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -1184,7 +1184,7 @@ const cartStyles = StyleSheet.create({
   },
   secureText: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     textAlign: 'center',
     marginTop: 12,
   },
@@ -1203,7 +1203,7 @@ const cartStyles = StyleSheet.create({
   },
   emptySubtitle: {
     fontSize: 14,
-    color: theme.colors.textMuted,
+    color: theme.colors.text,
     marginTop: 8,
     textAlign: 'center',
   },
