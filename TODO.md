@@ -22,8 +22,7 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 - [x] Re-check Wix docs for the removal date of Cart V1 / Checkout V1 — confirmed 1 Feb 2027
 - [x] Migrate cart/checkout to Cart V2 — branch `feature/cart-v2` (`services/cart.js`), live-probed against the store; JS only, can ship as OTA
 - [ ] Cart V2: test on device before merging — add/update/remove, tab badge, checkout page opens in WebView with name/phone/email/NZ address prefilled, delivery note, thank-you redirect + cart cleared, Afterpay, Buy now, reorder
-- [x] Hybrid checkout — branch `feature/hybrid-checkout` (from `feature/cart-v2`): native "Checkout details" screen (contact, NZ address, note, promo code, summary) → Wix-hosted page for delivery/pickup, time slot and payment. Service functions live-probed.
-- [ ] Hybrid checkout: test on device (iOS + Android) — keyboard never hides inputs, address autocomplete, saved/new address, guest details remembered, promo code with a REAL code (only invalid codes probed), prefill visible on Wix page, back from Wix page, thank-you + cart cleared, Afterpay, stock-problem alert on both screens
+- [ ] Consider hybrid native checkout at the same time (investigation report incomplete: payment must stay on Wix-hosted page)
 
 ## ✅ RESTORED and merged to `main` (2026-10-16)
 

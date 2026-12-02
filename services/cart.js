@@ -254,13 +254,11 @@ export async function fixStockProblems(problems) {
 // ── Checkout ────────────────────────────────────────────────────────────────
 
 // Runs a checkout step; if the Wix session expired or is no longer active,
-// refreshes it and retries once. Errors are reported to Sentry tagged by step,
-// except those `isExpected` accepts (e.g. an invalid promo code typed by the buyer).
-async function withSessionRetry(step, fn, tags = {}, { isExpected } = {}) {
+// refreshes it and retries once. Errors are reported to Sentry tagged by step.
+async function withSessionRetry(step, fn, tags = {}) {
   try {
     return await fn();
   } catch (err) {
-    if (isExpected?.(err)) throw err;
     if (!isSessionExpiredError(err)) {
       console.error(`[Checkout] ${step} failed:`, err?.message, err?.response?.data ?? err);
       Sentry.captureException(err, { tags: { step, ...tags } });
@@ -280,7 +278,7 @@ async function withSessionRetry(step, fn, tags = {}, { isExpected } = {}) {
         throw new Error('__SESSION_EXPIRED__');
       }
       console.error(`[Checkout] ${step} retry after session refresh failed:`, retryErr?.message);
-      if (retryErr?.message !== '__SESSION_EXPIRED__' && !isExpected?.(retryErr)) {
+      if (retryErr?.message !== '__SESSION_EXPIRED__') {
         Sentry.captureException(retryErr, { tags: { step: `${step}_retry`, ...tags } });
       }
       throw retryErr;
@@ -288,9 +286,39 @@ async function withSessionRetry(step, fn, tags = {}, { isExpected } = {}) {
   }
 }
 
-// Loads the current cart (raw V2) and rejects empty carts and carts that
-// can't be checked out as they are (STOCK_PROBLEMS with .problems).
-async function loadCheckableCart() {
+async function createRedirect(cartId, callbacks) {
+  const { redirectSession } = await wixCient.redirects.createRedirectSession({
+    ecomCheckout: { checkoutId: cartId },
+    callbacks,
+  });
+  return redirectSession;
+}
+
+// Pre-fill the member's contact details and saved address (always NZ) so the
+// hosted checkout doesn't default to another country, and mark the order as a
+// web order. Never blocks checkout: falls back to just the address, then gives up.
+async function prefillCart(cart, { contact, savedAddress }) {
+  const prefill = () => ({
+    ...buildCheckoutPrefill({ contact, savedAddress, currentAddress: cart.deliveryInfo?.address }),
+    source: { channelType: currentCartV2.ChannelType.WEB },
+  });
+  try {
+    await wixCient.currentCartV2.updateCurrentCart(prefill());
+    return;
+  } catch (err) {
+    console.log('[Checkout] Cart prefill failed, retrying with the address only:', err?.message);
+  }
+  try {
+    const { deliveryInfo, source } = prefill();
+    await wixCient.currentCartV2.updateCurrentCart({ deliveryInfo, source });
+  } catch (_) {}
+}
+
+/**
+ * Prepare the current cart for checkout and return the Wix redirect session
+ * for the hosted checkout page.
+ */
+export async function prepareCheckoutAndGetRedirect({ contact, savedAddress } = {}) {
   const cart = await withSessionRetry('loadCart', async () => {
     const { cart } = await wixCient.currentCartV2.getCurrentCart();
     return cart;
@@ -305,225 +333,14 @@ async function loadCheckableCart() {
   if (problems.length > 0) {
     throw stockError(problems);
   }
-  return cart;
-}
 
-/**
- * Stock check before the checkout details screen. Throws 'Your cart is empty.',
- * STOCK_PROBLEMS (with .problems) or '__SESSION_EXPIRED__'; returns the cart.
- */
-export async function checkCartStock() {
-  return normaliseCart(await loadCheckableCart());
-}
-
-async function createRedirect(cartId, callbacks) {
-  const { redirectSession } = await wixCient.redirects.createRedirectSession({
-    ecomCheckout: { checkoutId: cartId },
-    callbacks,
-  });
-  return redirectSession;
-}
-
-// Write the buyer's contact details, delivery address (always NZ) and, when
-// given, the order note to the cart so the hosted checkout is prefilled, and
-// mark the order as a web order. Never blocks checkout: if Wix rejects the
-// details it retries without the contact, then with just the address, then
-// gives up (the buyer can still type everything on the hosted page).
-async function saveCheckoutDetails(cart, { contact, savedAddress, note }) {
-  // Fresh objects on every attempt — the SDK mutates request payloads.
-  const details = () => {
-    const { customerInfo, deliveryInfo } = buildCheckoutPrefill({
-      contact,
-      savedAddress,
-      currentAddress: cart.deliveryInfo?.address,
-    });
-    return {
-      customerInfo,
-      deliveryInfo,
-      note: note === undefined ? undefined : note.trim() || null,
-      source: { channelType: currentCartV2.ChannelType.WEB },
-    };
-  };
-  const attempts = [
-    () => details(),
-    () => ({ ...details(), customerInfo: undefined }),
-    () => ({ deliveryInfo: details().deliveryInfo, source: details().source }),
-  ];
-  for (const attempt of attempts) {
-    const payload = JSON.parse(JSON.stringify(attempt())); // drops undefined keys
-    try {
-      await wixCient.currentCartV2.updateCurrentCart(payload);
-      return;
-    } catch (err) {
-      console.log('[Checkout] Saving checkout details failed, retrying with less:', err?.message);
-    }
-  }
-}
-
-/**
- * Prepare the current cart for checkout and return the Wix redirect session
- * for the hosted checkout page: stock check, save the buyer's details
- * (contact, address, optional note) and create the redirect session.
- */
-export async function prepareCheckoutAndGetRedirect({ contact, savedAddress, note } = {}) {
-  const cart = await loadCheckableCart();
-
-  await saveCheckoutDetails(cart, { contact, savedAddress, note });
+  await prefillCart(cart, { contact, savedAddress });
 
   return withSessionRetry(
     'createRedirectSession',
     () => createRedirect(cart._id, { thankYouPageUrl: THANK_YOU_PAGE_URL }),
     { cartId: cart._id },
   );
-}
-
-// ── Checkout details (native screen before the hosted checkout) ─────────────
-
-function isPositive(money) {
-  return Number.parseFloat(money?.amount) > 0;
-}
-
-// Coupon problems Wix reports for a coupon already in the cart (e.g. the
-// subtotal dropped below its minimum after an item was removed).
-const COUPON_REASON_MESSAGES = {
-  EXPIRED: 'This promo code has expired.',
-  DISABLED: 'This promo code is no longer available.',
-  INACTIVE: 'This promo code isn’t active yet.',
-  MAX_USAGE_EXCEEDED: 'This promo code has reached its usage limit.',
-  MAX_USAGE_PER_CUSTOMER_EXCEEDED: 'You’ve already used this promo code.',
-  NOT_APPLICABLE_TO_SUBSCRIPTIONS: 'This promo code can’t be used for subscriptions.',
-  NOT_APPLICABLE_TO_SELECTED_LINE_ITEMS: 'This promo code doesn’t apply to the items in your cart.',
-  MIN_LINE_ITEM_QUANTITY_NOT_REACHED: 'Add more items to use this promo code.',
-};
-
-function couponReasonMessage(data) {
-  if (data?.reason === 'MIN_SUBTOTAL_NOT_REACHED') {
-    const min = formatMoney(data.minSubtotalNotReachedDetails?.requiredMinimumSubtotal?.amount);
-    return min ? `Spend ${min} or more to use this promo code.` : 'Your order doesn’t meet this promo code’s minimum spend.';
-  }
-  return COUPON_REASON_MESSAGES[data?.reason];
-}
-
-// Thrown by applyCoupon / removeCoupon; .message is safe to show.
-export const COUPON_ERROR = '__COUPON_ERROR__';
-
-const COUPON_ERROR_MESSAGES = {
-  INVALID_COUPON_CODE: 'We couldn’t find that promo code. Check it and try again.',
-  INVALID_COUPON_STATUS: 'This promo code can’t be used right now.',
-  COUPON_ALREADY_EXISTS: 'This promo code is already applied.',
-  MAX_COUPONS_PER_CART_EXCEEDED: 'Only one promo code can be used per order.',
-  COUPON_LOCKED: 'This promo code can’t be used right now. Please try again shortly.',
-  COUPON_NOT_FOUND_IN_CART: 'This promo code was already removed.',
-};
-
-function isCouponRejection(err) {
-  return Boolean(COUPON_ERROR_MESSAGES[err?.details?.applicationError?.code]);
-}
-
-function couponError(err) {
-  const appError = err?.details?.applicationError ?? {};
-  const message = appError.code === 'INVALID_COUPON_STATUS'
-    ? couponReasonMessage(appError.data) ?? COUPON_ERROR_MESSAGES.INVALID_COUPON_STATUS
-    : COUPON_ERROR_MESSAGES[appError.code];
-  if (!message) return err; // network / session errors keep their own handling
-  const friendly = new Error(message);
-  friendly.code = COUPON_ERROR;
-  friendly.wixCode = appError.code;
-  return friendly;
-}
-
-/**
- * Everything the checkout details screen shows, from calculateCurrentCart:
- * the normalised cart, the buyer details already on the cart, the applied
- * promo code and the totals (subtotal, discount, total before delivery —
- * delivery is chosen on the hosted page). Returns null when there's no cart.
- */
-export async function getCheckoutSummary() {
-  const noCart = (err) => ['CURRENT_CART_NOT_FOUND', 'OWNED_CART_NOT_FOUND']
-    .includes(err?.details?.applicationError?.code);
-  let result;
-  try {
-    result = await withSessionRetry(
-      'calculateCart',
-      () => wixCient.currentCartV2.calculateCurrentCart({}),
-      {},
-      { isExpected: noCart },
-    );
-  } catch (err) {
-    if (noCart(err)) return null;
-    throw err;
-  }
-  const { cart: rawCart, summary = {} } = result ?? {};
-  const cart = normaliseCart(rawCart);
-  if (!cart) return null;
-
-  const { priceSummary = {}, violations = [] } = summary;
-  const coupon = rawCart.coupons?.[0];
-  const couponProblem = violations.find((v) => v.code === 'INVALID_COUPON_STATUS');
-  const { firstName, lastName, email, phone } = rawCart.customerInfo ?? {};
-
-  return {
-    cart,
-    contact: { firstName, lastName, email, phone },
-    address: rawCart.deliveryInfo?.address ?? null,
-    note: rawCart.note ?? '',
-    coupon: coupon?.code
-      ? {
-          id: coupon._id,
-          code: coupon.code,
-          problem: couponProblem
-            ? couponReasonMessage(couponProblem.invalidCouponStatusData) ?? 'This promo code doesn’t apply to your order.'
-            : null,
-        }
-      : null,
-    totals: {
-      subtotal: toPrice(priceSummary.subtotal ?? rawCart.subtotal),
-      discount: isPositive(priceSummary.discount) ? toPrice(priceSummary.discount) : null,
-      tax: isPositive(priceSummary.tax) ? toPrice(priceSummary.tax) : null,
-      total: toPrice(priceSummary.total ?? priceSummary.subtotal ?? rawCart.subtotal),
-    },
-    // Store messages set up in Wix (e.g. "Same-day delivery is available on
-    // orders of $80 or more..."), excluding delivery-method checks.
-    notices: violations
-      .filter((v) => v.code === 'CUSTOM_VALIDATION' && v.severity === 'WARNING' && v.description)
-      .map((v) => v.description),
-  };
-}
-
-/** Apply a promo code. Throws COUPON_ERROR with a friendly message if Wix rejects it. */
-export async function applyCoupon(code) {
-  if (!code?.trim()) {
-    const err = new Error('Enter a promo code.');
-    err.code = COUPON_ERROR;
-    throw err;
-  }
-  try {
-    await withSessionRetry(
-      'addCoupon',
-      () => wixCient.currentCartV2.addCouponToCurrentCart({ code: code.trim() }),
-      {},
-      { isExpected: isCouponRejection },
-    );
-  } catch (err) {
-    throw couponError(err);
-  }
-  return getCheckoutSummary();
-}
-
-/** Remove the applied promo code (id from getCheckoutSummary().coupon). */
-export async function removeCoupon(couponId) {
-  try {
-    await withSessionRetry(
-      'removeCoupon',
-      () => wixCient.currentCartV2.removeCouponFromCurrentCart(couponId),
-      {},
-      { isExpected: isCouponRejection },
-    );
-  } catch (err) {
-    const friendly = couponError(err);
-    if (friendly.wixCode !== 'COUPON_NOT_FOUND_IN_CART') throw friendly;
-  }
-  return getCheckoutSummary();
 }
 
 /**

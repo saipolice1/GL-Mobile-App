@@ -6,7 +6,6 @@ const Routes = {
   CheckoutThankYou: "CheckoutThankYou",
   Store: "Store",
   Checkout: "Checkout",
-  CheckoutDetails: "CheckoutDetails",
   Home: "Home",
   Search: "Search",
   Chat: "Chat",

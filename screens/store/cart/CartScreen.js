@@ -11,10 +11,12 @@ import {
   RefreshControl,
   ScrollView,
   Text,
+  TextInput,
   View,
   TouchableOpacity,
   Image,
   StyleSheet,
+  Alert,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -26,21 +28,25 @@ import { wixCient } from "../../../authentication/wixClient";
 import { WixMediaImage } from "../../../WixMediaImage";
 import Routes from "../../../routes/routes";
 import { CheckoutScreen } from "../checkout/CheckoutScreen";
-import { CheckoutDetailsScreen } from "../checkout/CheckoutDetailsScreen";
 import { CheckoutThankYouScreen } from "../checkout/CheckoutThankYouScreen";
 import { ProductScreen } from "../product/ProductScreen";
 import { ProductModal } from "../../../components/ProductModal/ProductModal";
 import { theme } from "../../../styles/theme";
 import { IS_TABLET, rs } from "../../../utils/responsive";
 import { SAME_DAY_MIN, FREE_DELIVERY_MIN } from "../../../constants/delivery";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useMemberHandler } from "../../../authentication/MemberHandler";
 import { TAB_BAR_CLEARANCE } from "../../../constants/layout";
-import { showCheckoutError } from "../checkout/checkoutErrorAlert";
+import { isSessionExpiredError, friendlyCheckoutError } from "../../../utils/checkoutErrors";
 import {
   getCart,
   updateQuantity,
   removeLineItems,
+  setBuyerNote,
+  prepareCheckoutAndGetRedirect,
   getStockProblems,
-  checkCartStock,
+  fixStockProblems,
+  STOCK_PROBLEMS,
 } from "../../../services/cart";
 
 const Stack = createNativeStackNavigator();
@@ -587,10 +593,12 @@ const SmartDeliveryNote = ({ cartTotal, cartItems = [] }) => {
 function CartView() {
   const queryClient = useQueryClient();
   const navigation = useNavigation();
+  const { firstName, lastName, phone, loginEmail, currentMemberId } = useMemberHandler();
   const [checkoutLoading, setCheckoutLoading] = React.useState(false);
   const [selectedProduct, setSelectedProduct] = React.useState(null);
   const [productModalVisible, setProductModalVisible] = React.useState(false);
   const [loadingProduct, setLoadingProduct] = React.useState(false);
+  const [deliveryNote, setDeliveryNote] = React.useState('');
 
   const handleProductPress = async (cartItem) => {
     const productId = cartItem.catalogReference?.catalogItemId;
@@ -647,22 +655,81 @@ function CartView() {
     },
   });
 
-  // Checkout: check stock first, then collect the buyer's details natively
-  // (CheckoutDetails), which opens the hosted Wix checkout for payment.
+  // Checkout mutation
   const checkoutMutation = useMutation({
     mutationFn: async () => {
       setCheckoutLoading(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      return checkCartStock();
+      // Save delivery note + gift message as the cart note if provided
+      if (deliveryNote.trim()) {
+        try {
+          await setBuyerNote(deliveryNote.trim());
+        } catch (_) {}
+      }
+
+      // The member's saved address prefills the hosted checkout (always NZ).
+      let savedAddress;
+      if (currentMemberId) {
+        try {
+          const raw = await AsyncStorage.getItem(`@saved_addresses_${currentMemberId}`);
+          savedAddress = raw ? JSON.parse(raw)[0] : undefined;
+        } catch (_) {}
+      }
+
+      return prepareCheckoutAndGetRedirect({
+        contact: { firstName, lastName, phone, email: loginEmail },
+        savedAddress,
+      });
     },
-    onSuccess: (cart) => {
+    onSuccess: (redirectSession) => {
       setCheckoutLoading(false);
-      if (cart) queryClient.setQueryData(["currentCart"], cart);
-      navigation.navigate(Routes.CheckoutDetails);
+      if (redirectSession) {
+        navigation.navigate(Routes.Checkout, {
+          redirectSession,
+          cameFrom: "CartView",
+        });
+      }
     },
     onError: (error) => {
       setCheckoutLoading(false);
-      showCheckoutError(error, { navigation, queryClient });
+      if (error?.message === STOCK_PROBLEMS) {
+        const lines = error.problems
+          .map((p) => (p.available === 0 ? `• ${p.name} — sold out` : `• ${p.name} — only ${p.available} left`))
+          .join('\n');
+        queryClient.invalidateQueries({ queryKey: ["currentCart"] });
+        Alert.alert(
+          'Some items are no longer available',
+          `${lines}\n\nUpdate your cart to continue to checkout.`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Update cart',
+              onPress: async () => {
+                try {
+                  const cart = await fixStockProblems(error.problems);
+                  queryClient.setQueryData(["currentCart"], cart);
+                } catch (e) {
+                  queryClient.invalidateQueries({ queryKey: ["currentCart"] });
+                }
+              },
+            },
+          ]
+        );
+        return;
+      }
+      if (error?.message === '__SESSION_EXPIRED__' || isSessionExpiredError(error)) {
+        Alert.alert(
+          'Session Expired',
+          'Your login session has expired. Please log in again to continue.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Log In', onPress: () => navigation.navigate(Routes.Profile) },
+          ]
+        );
+        return;
+      }
+      console.error('[Checkout] onError:', error?.message, error);
+      Alert.alert('Checkout Error', friendlyCheckoutError(error));
     },
   });
 
@@ -757,6 +824,22 @@ function CartView() {
             </Text>
           </View>
 
+          {/* Delivery Instructions + Gift Message */}
+          <View style={cartStyles.notesSection}>
+            <Text style={cartStyles.notesSectionTitle}>Order Notes (optional)</Text>
+            <View style={cartStyles.noteInputWrapper}>
+              <Ionicons name="bicycle-outline" size={18} color={theme.colors.textMuted} style={{ marginTop: 2 }} />
+              <TextInput
+                style={cartStyles.noteInput}
+                placeholder="Delivery instructions (e.g. leave at door)"
+                placeholderTextColor={theme.colors.textMuted}
+                value={deliveryNote}
+                onChangeText={setDeliveryNote}
+                multiline
+                maxLength={200}
+              />
+            </View>
+          </View>
         </ScrollView>
 
         {/* Product Modal */}
@@ -1002,6 +1085,42 @@ const cartStyles = StyleSheet.create({
     flex: 1,
   },
   // Shipping Note - Gold/Yellow accent for visibility
+  notesSection: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 16,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  notesSectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  noteInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: theme.colors.background,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  noteInput: {
+    flex: 1,
+    fontSize: 14,
+    color: theme.colors.text,
+    minHeight: 38,
+    maxHeight: 80,
+  },
   shippingNote: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1112,7 +1231,6 @@ export function CartScreen() {
     >
       <Stack.Screen name="CartView" component={CartView} />
       <Stack.Screen name="Product" component={ProductScreen} />
-      <Stack.Screen name={Routes.CheckoutDetails} component={CheckoutDetailsScreen} />
       <Stack.Screen name="Checkout" component={CheckoutScreen} />
       <Stack.Screen
         name="CheckoutThankYou"
