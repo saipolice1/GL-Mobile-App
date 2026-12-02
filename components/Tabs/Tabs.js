@@ -233,7 +233,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
               accessibilityLabel={options.tabBarAccessibilityLabel || `${label} tab`}
-              testID={options.tabBarTestID}
+              testID={options.tabBarButtonTestID}
               activeOpacity={1}
               onPress={onPress}
               onLongPress={onLongPress}

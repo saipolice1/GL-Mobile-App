@@ -47,6 +47,30 @@ initializeAuthSession();
 const Tab = createBottomTabNavigator();
 const queryClient = new QueryClient();
 
+// Deep links. Paths stay under /store to match the URLs handed to Wix (e.g.
+// thankYouPageUrl = <scheme>://store/checkout/thank-you?orderId=...). There is
+// no "Store" tab — checkout and the thank-you page live in the Cart tab's stack.
+const linking = {
+  prefixes: [Linking.createURL("/")],
+  config: {
+    screens: {
+      [Routes.Cart]: {
+        path: "store",
+        screens: {
+          [Routes.CheckoutThankYou]: "checkout/thank-you",
+          CartView: "cart",
+          [Routes.Product]: "products/product",
+        },
+      },
+      [Routes.Profile]: {
+        screens: {
+          [Routes.OrderDetails]: "orders/:orderId",
+        },
+      },
+    },
+  },
+};
+
 // Grafton Liquor Navigation Theme - Clean Uber Eats Style
 const GraftonNavigationTheme = {
   ...DefaultTheme,
@@ -198,28 +222,12 @@ function App() {
                       ref={navigationRef}
                       theme={GraftonNavigationTheme}
                       onReady={handleNavigationReady}
-                      linking={{
-                        prefixes: [Linking.createURL("/")],
-                        config: {
-                          screens: {
-                            Store: {
-                              path: "store",
-                              screens: {
-                                CheckoutThankYou: "checkout/thank-you",
-                                Cart: "cart",
-                                Products: "products",
-                                Product: "products/product",
-                                Collections: "collections",
-                              },
-                            },
-                            Account: {
-                              screens: {
-                                OrderDetails: "orders/:orderId",
-                              },
-                            },
-                          },
-                        },
-                      }}
+                      // React Navigation 7 no longer lets navigate() reach a screen inside a
+                      // nested navigator by name (e.g. navigate(Routes.Checkout) or
+                      // navigate(Routes.OrderDetails) from another stack). The app relies on
+                      // that, so keep the v6 behaviour.
+                      navigationInChildEnabled
+                      linking={linking}
                     >
                       <Tab.Navigator
                         screenOptions={() => ({

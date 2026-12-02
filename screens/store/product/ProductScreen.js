@@ -240,7 +240,7 @@ export function ProductScreen({ route, navigation }) {
             { text: "Cancel", style: "cancel" },
             { 
               text: "Sign In", 
-              onPress: () => navigation.navigate(Routes.Account)
+              onPress: () => navigation.navigate(Routes.Profile)
             },
           ]
         );
@@ -263,7 +263,7 @@ export function ProductScreen({ route, navigation }) {
             { text: "Cancel", style: "cancel" },
             { 
               text: "Sign In", 
-              onPress: () => navigation.navigate(Routes.Account)
+              onPress: () => navigation.navigate(Routes.Profile)
             },
           ]
         );
@@ -279,7 +279,7 @@ export function ProductScreen({ route, navigation }) {
             { text: "Cancel", style: "cancel" },
             { 
               text: "Sign In", 
-              onPress: () => navigation.navigate(Routes.Account)
+              onPress: () => navigation.navigate(Routes.Profile)
             },
           ]
         );
