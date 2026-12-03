@@ -1,5 +1,6 @@
 ## Status 2026-12-03 — 1.0.19 submitted
 - [ ] ⚠️ Apple ITMS-90725 (warning on 1.0.19 build 22): from **April 2027** iOS uploads must use the **iOS 27 SDK / Xcode 27** — likely needs an Expo SDK upgrade (app is on SDK 54) + EAS build image update; plan together with the certificate renewal in Jan 2027
+- [ ] App Store Connect: update Age Rating answers (Location Sharing: No, Dating: No) before **2027-01-15**; confirm China mainland is NOT in availability (else Security Assessment + AIGC declaration due 2027-01-31)
 - [ ] ⚠️ Apple distribution certificate expires **2027-02-06** (team QG6UXC9495) — renew before then
 - [x] Android **1.0.19 / versionCode 24** built (release/1.0.19 @ 81daac2): https://expo.dev/artifacts/eas/GewRja_lDkUu-xiK-miuBQxtfFL3XKyhdRgekPY_rHs.aab — on Internal testing (track inactive while suspended; no pre-launch report), owner promoting to Production + Send for review
 - [x] 2026-12-03: production release 24 (100%) + trader status submitted for Google review
