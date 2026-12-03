@@ -70,6 +70,12 @@ const IntroOverlay = ({ children }) => {
   const { markIntroComplete } = useAppReady();
   const queryClient = useQueryClient();
   const [overlayVisible, setOverlayVisible] = useState(true);
+  // The progress bar only appears once the logo has drawn, so the logo always comes first
+  const [logoReady, setLogoReady] = useState(false);
+  const onLogoReady = useCallback(() => {
+    setLogoReady(true);
+    hideSplash();
+  }, []);
   const fade = useRef(new Animated.Value(1)).current;
   const progress = useRef(new Animated.Value(0)).current;
   // Light reflection sweeping across the logo while the app loads
@@ -78,14 +84,14 @@ const IntroOverlay = ({ children }) => {
   useEffect(() => {
     const sweep = Animated.loop(
       Animated.sequence([
-        Animated.delay(250),
         Animated.timing(shine, {
           toValue: 1,
-          duration: 1100,
-          easing: Easing.inOut(Easing.quad),
+          duration: 2800,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(shine, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.delay(1000),
       ])
     );
     sweep.start();
@@ -124,6 +130,8 @@ const IntroOverlay = ({ children }) => {
     // logo's onLoad) so the handover never shows the progress bar without the
     // logo; fall back after a short wait in case onLoad never fires.
     const splashFallback = setTimeout(hideSplash, 600);
+    // Only if the logo never reports loading: show the progress bar anyway
+    const logoFallback = setTimeout(() => setLogoReady(true), 3000);
 
     // Capture when the screen was first painted (survives re-runs via _paintedAt guard)
     if (!_paintedAt) _paintedAt = Date.now();
@@ -174,6 +182,7 @@ const IntroOverlay = ({ children }) => {
 
     return () => {
       clearTimeout(splashFallback);
+      clearTimeout(logoFallback);
       clearTimeout(minTimer);
       clearTimeout(maxTimer);
     };
@@ -190,9 +199,9 @@ const IntroOverlay = ({ children }) => {
               style={styles.logo}
               resizeMode="contain"
               fadeDuration={0}
-              onLoad={hideSplash}
+              onLoad={onLogoReady}
               onError={() => {
-                hideSplash();
+                onLogoReady();
                 Sentry.captureMessage('AppIntro: logo image failed to load', { level: 'warning' });
               }}
             />
@@ -202,21 +211,21 @@ const IntroOverlay = ({ children }) => {
                 styles.shine,
                 {
                   transform: [
-                    { translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-140, 240] }) },
+                    { translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-170, 250] }) },
                     { rotate: '20deg' },
                   ],
                 },
               ]}
             >
               <LinearGradient
-                colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.8)', 'rgba(255,255,255,0)']}
+                colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']}
                 start={{ x: 0, y: 0.5 }}
                 end={{ x: 1, y: 0.5 }}
                 style={StyleSheet.absoluteFill}
               />
             </Animated.View>
           </View>
-          <View style={styles.progressTrack}>
+          <View style={[styles.progressTrack, { opacity: logoReady ? 1 : 0 }]}>
             <Animated.View
               style={[
                 styles.progressFill,
@@ -261,7 +270,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -40,
     left: 0,
-    width: 60,
+    width: 90,
     height: 260,
   },
   progressTrack: {
