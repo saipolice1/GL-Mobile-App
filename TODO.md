@@ -9,7 +9,8 @@
 - [x] iOS **1.0.19 / build 22** built, uploaded to App Store Connect (ascAppId 6758839608) and verified on iPhone via TestFlight (2026-12-03)
 - [x] 2026-12-03: App Store version 1.0.19 (build 22) submitted for Apple review
 - [x] Apple rejected 1.0.19 (2.1a, iPad Air): demo account password had changed + login failed silently. Fixed: login errors shown, Forgot password added (OTA v2026-12-03.1 to 1.0.19 + 1.0.18); verified on TestFlight
-- [ ] Update demo password in App Review Information, reply to Apple, resubmit build 22 → Apple review → release
+- [x] 2026-12-03: demo account password restored in Wix (same as in App Review Information), replied to Apple, resubmitted build 22
+- [ ] Apple review of 1.0.19 (resubmission) → release
 - [ ] Logo shine animation (release/1.0.19 @ 6ea10ac) — preview on dev build, then include in next OTA
 - [ ] After both stores approve: merge `release/1.0.19` into `main`; OTAs for runtime 1.0.19 come from then on
 - [ ] Optional: make camera optional (`uses-feature android.hardware.camera required=false`) to regain ~450 camera-less devices (Chromebooks, tablets, cars) — needs a build
