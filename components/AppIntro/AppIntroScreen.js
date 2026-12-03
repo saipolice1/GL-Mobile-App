@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { wixCient } from '../../authentication/wixClient';
 import { AppReadyProvider, useAppReady } from '../../context/AppReadyContext';
 import { cacheProducts, getCachedProducts } from '../../services/productCache';
@@ -71,6 +72,25 @@ const IntroOverlay = ({ children }) => {
   const [overlayVisible, setOverlayVisible] = useState(true);
   const fade = useRef(new Animated.Value(1)).current;
   const progress = useRef(new Animated.Value(0)).current;
+  // Light reflection sweeping across the logo while the app loads
+  const shine = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const sweep = Animated.loop(
+      Animated.sequence([
+        Animated.delay(250),
+        Animated.timing(shine, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(shine, { toValue: 0, duration: 0, useNativeDriver: true }),
+      ])
+    );
+    sweep.start();
+    return () => sweep.stop();
+  }, [shine]);
   const fadedOut = useRef(false);
   const minReached = useRef(false);
   const productsReady = useRef(false);
@@ -164,17 +184,38 @@ const IntroOverlay = ({ children }) => {
       {children}
       {overlayVisible && (
         <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, { opacity: fade }]}>
-          <Image
-            source={require('../../assets/icon.png')}
-            style={styles.logo}
-            resizeMode="contain"
-            fadeDuration={0}
-            onLoad={hideSplash}
-            onError={() => {
-              hideSplash();
-              Sentry.captureMessage('AppIntro: logo image failed to load', { level: 'warning' });
-            }}
-          />
+          <View style={styles.logoWrap}>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={styles.logo}
+              resizeMode="contain"
+              fadeDuration={0}
+              onLoad={hideSplash}
+              onError={() => {
+                hideSplash();
+                Sentry.captureMessage('AppIntro: logo image failed to load', { level: 'warning' });
+              }}
+            />
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.shine,
+                {
+                  transform: [
+                    { translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-140, 240] }) },
+                    { rotate: '20deg' },
+                  ],
+                },
+              ]}
+            >
+              <LinearGradient
+                colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.8)', 'rgba(255,255,255,0)']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={StyleSheet.absoluteFill}
+              />
+            </Animated.View>
+          </View>
           <View style={styles.progressTrack}>
             <Animated.View
               style={[
@@ -209,6 +250,19 @@ const styles = StyleSheet.create({
   logo: {
     width: 180,
     height: 180,
+  },
+  // Clips the shine band to the logo square
+  logoWrap: {
+    width: 180,
+    height: 180,
+    overflow: 'hidden',
+  },
+  shine: {
+    position: 'absolute',
+    top: -40,
+    left: 0,
+    width: 60,
+    height: 260,
   },
   progressTrack: {
     width: 160,
