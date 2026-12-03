@@ -5,7 +5,7 @@
 - [ ] ⚠️ Apple distribution certificate expires **2027-02-06** (team QG6UXC9495) — renew before then
 - [x] Android **1.0.19 / versionCode 24** built (release/1.0.19 @ 81daac2): https://expo.dev/artifacts/eas/GewRja_lDkUu-xiK-miuBQxtfFL3XKyhdRgekPY_rHs.aab — on Internal testing (track inactive while suspended; no pre-launch report), owner promoting to Production + Send for review
 - [x] 2026-12-03: production release 24 (100%) + trader status submitted for Google review
-- [ ] Google review of 24 → reinstatement (managed publishing off → goes live automatically when approved)
+- [x] Google approved 1.0.19 (versionCode 24) — app reinstated and live on Google Play
 - [x] iOS **1.0.19 / build 22** built, uploaded to App Store Connect (ascAppId 6758839608) and verified on iPhone via TestFlight (2026-12-03)
 - [x] 2026-12-03: App Store version 1.0.19 (build 22) submitted for Apple review
 - [ ] Apple review of 1.0.19 → release
