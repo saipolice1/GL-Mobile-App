@@ -11,7 +11,7 @@
 - [x] Apple rejected 1.0.19 (2.1a, iPad Air): demo account password had changed + login failed silently. Fixed: login errors shown, Forgot password added (OTA v2026-12-03.1 to 1.0.19 + 1.0.18); verified on TestFlight
 - [x] 2026-12-03: demo account password restored in Wix (same as in App Review Information), replied to Apple, resubmitted build 22
 - [ ] Apple review of 1.0.19 (resubmission) → release
-- [ ] Logo shine animation (release/1.0.19 @ 6ea10ac) — preview on dev build, then include in next OTA
+- [ ] **Parked:** logo shine (slow, soft sweep) + logo-before-progress-bar fix on branch `feature/logo-shine` @ f347fbe — owner-approved look; merge into release/1.0.19 and publish as OTA after Apple approves 1.0.19 (JS only, no build needed)
 - [ ] After both stores approve: merge `release/1.0.19` into `main`; OTAs for runtime 1.0.19 come from then on
 - [ ] Optional: make camera optional (`uses-feature android.hardware.camera required=false`) to regain ~450 camera-less devices (Chromebooks, tablets, cars) — needs a build
 - [ ] Reply to the Play review (logged out / empty cart) once live
