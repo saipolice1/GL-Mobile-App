@@ -71,6 +71,27 @@ export function LoginForm({ navigation, loading, disabled, onWixLogin }) {
     }
   };
 
+  // Wix password reset email. Same confirmation whether or not the account
+  // exists, so the form doesn't reveal which emails are registered.
+  const handleForgotPassword = async () => {
+    const target = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(target)) {
+      setErrorMessage("Enter your email above, then tap \"Forgot password?\"");
+      setError(true);
+      return;
+    }
+    setError(false);
+    try {
+      await wixCient.auth.sendPasswordResetEmail(target, "https://www.graftonliquor.co.nz");
+    } catch (e) {
+      console.warn("Password reset email failed:", e?.message || e);
+    }
+    Alert.alert(
+      "Check your email",
+      `If an account exists for ${target}, we've sent a link to reset your password.`
+    );
+  };
+
   const handleSystemLogin = async () => {
     setError(false);
     setSystemLoginLoading(true);
@@ -204,6 +225,15 @@ export function LoginForm({ navigation, loading, disabled, onWixLogin }) {
           textColor={theme.colors.text}
         />
         <TouchableOpacity
+          onPress={handleForgotPassword}
+          disabled={sessionLoading}
+          style={styles.forgotPassword}
+          accessibilityRole="button"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={styles.loginButton}
           onPress={loginHandler}
           disabled={sessionLoading}
@@ -303,6 +333,16 @@ const styles = StyleSheet.create({
   input: {
     minWidth: "100%",
     backgroundColor: theme.colors.surface,
+  },
+  forgotPassword: {
+    alignSelf: "flex-end",
+    marginTop: -6,
+  },
+  forgotPasswordText: {
+    color: theme.colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+    textDecorationLine: "underline",
   },
   loginButton: {
     backgroundColor: theme.colors.accent,
