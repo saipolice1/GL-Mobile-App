@@ -8,16 +8,9 @@ import { OTA_VERSION } from "../../../constants/otaVersion";
 export const SignInView = ({ navigation }) => {
   const { sessionLoading } = useWixSession();
 
-  // Show a clean loading screen while login is processing
-  if (sessionLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={theme.colors.accent} />
-        <Text style={styles.loadingText}>Signing you in...</Text>
-      </View>
-    );
-  }
-
+  // Keep the form mounted while signing in and show the spinner on top of it.
+  // (Swapping the form out for a spinner unmounted it, so a failed login came
+  // back to an empty form with no error message — App Review: "nothing happened".)
   return (
     <View style={styles.container}>
       <LoginForm
@@ -26,6 +19,12 @@ export const SignInView = ({ navigation }) => {
         disabled={sessionLoading}
       />
       <Text style={styles.version}>v{OTA_VERSION}</Text>
+      {sessionLoading && (
+        <View style={[StyleSheet.absoluteFill, styles.loadingContainer]}>
+          <ActivityIndicator size="large" color={theme.colors.accent} />
+          <Text style={styles.loadingText}>Signing you in...</Text>
+        </View>
+      )}
     </View>
   );
 };
