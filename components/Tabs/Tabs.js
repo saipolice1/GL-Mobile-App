@@ -1,48 +1,28 @@
+// Custom JS tab bar — used on Android (and web) only. iOS uses the native
+// UITabBar (system Liquid Glass on iOS 26+), see AppTabs.ios.js.
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Dimensions,
   Keyboard,
+  PanResponder,
   Text,
   TouchableOpacity,
   View,
   StyleSheet,
 } from "react-native";
 import { Icon } from "react-native-paper";
-import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "../../styles/theme";
 import { IS_SMALL_PHONE } from "../../utils/responsive";
-import { getCart } from "../../services/cart";
+import { shouldHideTabBar, useCartItemCount } from "./tabBarState";
 
 const ScreenWidth = Dimensions.get("window").width;
 
 // Floating pill tab bar sizing (tighter on small phones)
 const TAB_HEIGHT = IS_SMALL_PHONE ? 46 : 52;
 const TAB_PADDING_H = IS_SMALL_PHONE ? 4 : 8;
-
-// Screens where the tab bar should be hidden
-const HIDDEN_TAB_SCREENS = ['Checkout', 'CheckoutThankYou'];
-
-// Check if any nested navigator is showing a screen that should hide tabs
-function shouldHideTabBar(state) {
-  if (!state) return false;
-
-  const activeRoute = state.routes[state.index];
-
-  // Check if this route's name should hide tabs
-  if (HIDDEN_TAB_SCREENS.includes(activeRoute.name)) {
-    return true;
-  }
-
-  // Check nested navigators (e.g., Cart tab has a stack with Checkout inside)
-  if (activeRoute.state) {
-    return shouldHideTabBar(activeRoute.state);
-  }
-
-  return false;
-}
 
 export const TabBar = ({ state, descriptors, navigation }) => {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -53,8 +33,98 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   const translateX = useRef(new Animated.Value(0)).current;
   const scaleX = useRef(new Animated.Value(1)).current;
   const hasPositioned = useRef(false);
+  // Per-tab scale for the "magnify on touch" effect
+  const pressScales = useRef(state.routes.map(() => new Animated.Value(1))).current;
+  // Lens "lift" while a finger is on the bar
+  const lensScale = useRef(new Animated.Value(1)).current;
+
+  const magnify = (index, toValue) => {
+    if (!pressScales[index]) return;
+    Animated.spring(pressScales[index], {
+      toValue,
+      friction: 6,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const tabWidth = barWidth > 0 ? barWidth / state.routes.length : 0;
+
+  // ── Hold & drag lens (like the iOS tab bar) ───────────────────────────────
+  // Touch the bar: the lens lifts and jumps to that tab, magnifying it. Drag:
+  // it follows the finger tab by tab. Release: go to the tab under the finger.
+  // Refs keep the gesture handlers (created once) in sync with each render.
+  const pillRef = useRef(null);
+  const pillX = useRef(0);
+  const hoverIndex = useRef(-1);
+  const live = useRef({});
+  live.current = { state, navigation, tabWidth };
+
+  const lensXFor = (index) => index * live.current.tabWidth - TAB_PADDING_H / 2;
+
+  const moveLens = (index) => {
+    Animated.spring(translateX, {
+      toValue: lensXFor(index),
+      friction: 9,
+      tension: 140,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const liftLens = (toValue) => {
+    Animated.spring(lensScale, { toValue, friction: 6, tension: 160, useNativeDriver: true }).start();
+  };
+
+  const indexAt = (pageX) => {
+    const { state: s, tabWidth: w } = live.current;
+    if (!w) return s.index;
+    const i = Math.floor((pageX - pillX.current - 8) / w);
+    return Math.max(0, Math.min(s.routes.length - 1, i));
+  };
+
+  const goToTab = (index) => {
+    const { state: s, navigation: nav } = live.current;
+    const route = s.routes[index];
+    if (!route) return;
+    const event = nav.emit({ type: "tabPress", target: route.key });
+    if (s.index !== index && !event.defaultPrevented) {
+      nav.navigate(route.name);
+    } else {
+      moveLens(s.index); // stayed on the same tab — put the lens back
+    }
+  };
+
+  const hover = (index) => {
+    if (index === hoverIndex.current) return;
+    if (hoverIndex.current >= 0) magnify(hoverIndex.current, 1);
+    hoverIndex.current = index;
+    magnify(index, MAGNIFY_SCALE);
+    moveLens(index);
+  };
+
+  const endHover = (navigate) => {
+    const index = hoverIndex.current;
+    hoverIndex.current = -1;
+    if (index >= 0) magnify(index, 1);
+    liftLens(1);
+    if (navigate && index >= 0) goToTab(index);
+    else moveLens(live.current.state.index);
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
+      onPanResponderGrant: (_, g) => {
+        liftLens(LENS_LIFT);
+        hover(indexAt(g.x0));
+      },
+      onPanResponderMove: (_, g) => hover(indexAt(g.moveX)),
+      onPanResponderRelease: () => endHover(true),
+      onPanResponderTerminate: () => endHover(false),
+      onPanResponderTerminationRequest: () => false,
+    })
+  ).current;
 
   // Slide the highlight blob to the active tab with a little "stretch"
   useEffect(() => {
@@ -94,23 +164,8 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   // Check if we should hide tabs (e.g., during checkout)
   const hideTabBar = shouldHideTabBar(state);
 
-  // Fetch cart to get item count
-  const { data: currentCart } = useQuery({
-    queryKey: ['currentCart'],
-    queryFn: async () => {
-      try {
-        return await getCart();
-      } catch (error) {
-        if (error?.message?.includes('OWNED_CART_NOT_FOUND')) {
-          return null;
-        }
-        return null;
-      }
-    },
-  });
-
-  // Calculate total items in cart
-  const cartItemCount = currentCart?.lineItems?.reduce((acc, item) => acc + item.quantity, 0) || 0;
+  // Total items in cart
+  const cartItemCount = useCartItemCount();
 
   const keyboardDidShow = () => {
     setKeyboardVisible(true);
@@ -152,8 +207,15 @@ export const TabBar = ({ state, descriptors, navigation }) => {
       }}
     >
       <View
+        ref={pillRef}
         style={tabStyles.pill}
-        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width - 16)}
+        onLayout={(e) => {
+          setBarWidth(e.nativeEvent.layout.width - 16);
+          pillRef.current?.measureInWindow((x) => {
+            pillX.current = x;
+          });
+        }}
+        {...panResponder.panHandlers}
       >
         {barWidth > 0 && (
           <Animated.View
@@ -162,7 +224,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
               tabStyles.blob,
               {
                 width: tabWidth + TAB_PADDING_H,
-                transform: [{ translateX }, { scaleX }],
+                transform: [{ translateX }, { scaleX }, { scale: lensScale }],
               },
             ]}
           />
@@ -203,13 +265,20 @@ export const TabBar = ({ state, descriptors, navigation }) => {
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
               accessibilityLabel={options.tabBarAccessibilityLabel || `${label} tab`}
-              testID={options.tabBarTestID}
+              testID={options.tabBarButtonTestID}
               activeOpacity={1}
+              // Finger touches go to the bar's pan responder (hold & drag lens);
+              // onPress still serves screen-reader activation
               onPress={onPress}
               onLongPress={onLongPress}
               style={tabStyles.tabItem}
             >
-              <View style={tabStyles.tabInner}>
+              <Animated.View
+                style={[
+                  tabStyles.tabInner,
+                  pressScales[index] && { transform: [{ scale: pressScales[index] }] },
+                ]}
+              >
                 <View style={{ position: 'relative' }}>
                   <Icon
                     size={ScreenWidth * 0.06}
@@ -233,7 +302,7 @@ export const TabBar = ({ state, descriptors, navigation }) => {
                 >
                   {label}
                 </Text>
-              </View>
+              </Animated.View>
             </TouchableOpacity>
           );
         })}
@@ -242,10 +311,19 @@ export const TabBar = ({ state, descriptors, navigation }) => {
   );
 };
 
+// The selection bubble sticks out a little above and below the pill
+const LENS_OVERHANG = 6;
+const LENS_RADIUS = TAB_HEIGHT / 2 + LENS_OVERHANG;
+// While a finger is on the bar the lens bubble grows (the icons keep their size)
+const MAGNIFY_SCALE = 1;
+const LENS_LIFT = 1.25;
+const PILL_RADIUS = 32;
+
 const tabStyles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
-    borderRadius: 32,
+    borderRadius: PILL_RADIUS,
+    overflow: 'visible',
     backgroundColor: 'rgba(255, 255, 255, 0.96)',
     paddingVertical: 8,
     paddingHorizontal: 8,
@@ -270,13 +348,21 @@ const tabStyles = StyleSheet.create({
     height: TAB_HEIGHT,
     paddingHorizontal: IS_SMALL_PHONE ? 4 : 8,
   },
+  // Lens-like selection bubble: overhangs the pill. No elevation — on Android
+  // it would draw the bubble above the icons — so a fine border gives the edge instead.
   blob: {
     position: 'absolute',
     left: 8,
-    top: 8,
-    height: TAB_HEIGHT,
-    borderRadius: TAB_HEIGHT / 2,
-    backgroundColor: 'rgba(0, 0, 0, 0.055)',
+    top: 8 - LENS_OVERHANG,
+    height: TAB_HEIGHT + LENS_OVERHANG * 2,
+    borderRadius: LENS_RADIUS,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.10)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
   },
   badge: {
     position: 'absolute',

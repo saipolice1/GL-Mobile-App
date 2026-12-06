@@ -2,16 +2,11 @@
   "expo": {
     "name": "Grafton Liquor",
     "slug": "grafton-liquor",
-    "version": "1.0.18",
+    "version": "1.0.19",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "graftonliquor",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -74,6 +69,15 @@
         {
           "photosPermission": "Allow Grafton Liquor to access your photos to set a profile picture.",
           "cameraPermission": "Allow Grafton Liquor to use your camera to take a profile picture."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
         }
       ]
     ],

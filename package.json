@@ -10,12 +10,12 @@
     "ota": "node scripts/publish-ota.js"
   },
   "dependencies": {
+    "@bottom-tabs/react-navigation": "^1.5.1",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
-    "@react-navigation/bottom-tabs": "^6.5.11",
-    "@react-navigation/drawer": "^6.6.6",
-    "@react-navigation/native": "^6.1.9",
-    "@react-navigation/native-stack": "^6.9.17",
+    "@react-navigation/bottom-tabs": "^7.22.0",
+    "@react-navigation/native": "^7.5.2",
+    "@react-navigation/native-stack": "^7.21.1",
     "@sentry/react-native": "~7.2.0",
     "@tanstack/react-query": "^5.90.20",
     "@wix/ecom": "^1.0.532",
@@ -52,6 +52,7 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
+    "react-native-bottom-tabs": "^1.5.1",
     "react-native-gesture-handler": "~2.28.0",
     "react-native-input-spinner": "^1.8.1",
     "react-native-paper": "^5.12.3",
@@ -81,6 +82,15 @@
   "overrides": {
     "@wix/headless-components": {
       "react": "$react"
+    }
+  },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "react-native-bottom-tabs"
+        ]
+      }
     }
   },
   "private": true

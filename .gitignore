@@ -7,3 +7,4 @@ node_modules
 
 # EAS build output
 dist/
+.claude/worktrees/

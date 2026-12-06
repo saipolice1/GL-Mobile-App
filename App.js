@@ -1,7 +1,6 @@
 import "./polyfills";
 
 import * as Sentry from "@sentry/react-native";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
@@ -18,11 +17,10 @@ import { LoginHandler } from "./authentication/LoginHandler";
 import { MemberHandler } from "./authentication/MemberHandler";
 import { WixSessionProvider } from "./authentication/session";
 import { initializeAuthSession } from "./authentication/wixSystemLogin";
-import { TabBar } from "./components/Tabs/Tabs";
+import { AppTabs } from "./components/Tabs/AppTabs";
 import { AppErrorBoundary } from "./components/ErrorBoundary/AppErrorBoundary";
 import { AgeVerification } from "./components/AgeVerification/AgeVerification";
 import { AppIntroScreen } from "./components/AppIntro/AppIntroScreen";
-import { tabs } from "./data/tabs/data";
 import { theme as appTheme } from "./styles/theme";
 import { NotificationProvider } from "./context/NotificationContext";
 import { NotificationPermissionBanner } from "./components/Notifications/NotificationPermissionBanner";
@@ -44,8 +42,31 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // Initialize WebBrowser auth session on app startup
 initializeAuthSession();
 
-const Tab = createBottomTabNavigator();
 const queryClient = new QueryClient();
+
+// Deep links. Paths stay under /store to match the URLs handed to Wix (e.g.
+// thankYouPageUrl = <scheme>://store/checkout/thank-you?orderId=...). There is
+// no "Store" tab — checkout and the thank-you page live in the Cart tab's stack.
+const linking = {
+  prefixes: [Linking.createURL("/")],
+  config: {
+    screens: {
+      [Routes.Cart]: {
+        path: "store",
+        screens: {
+          [Routes.CheckoutThankYou]: "checkout/thank-you",
+          CartView: "cart",
+          [Routes.Product]: "products/product",
+        },
+      },
+      [Routes.Profile]: {
+        screens: {
+          [Routes.OrderDetails]: "orders/:orderId",
+        },
+      },
+    },
+  },
+};
 
 // Grafton Liquor Navigation Theme - Clean Uber Eats Style
 const GraftonNavigationTheme = {
@@ -198,55 +219,15 @@ function App() {
                       ref={navigationRef}
                       theme={GraftonNavigationTheme}
                       onReady={handleNavigationReady}
-                      linking={{
-                        prefixes: [Linking.createURL("/")],
-                        config: {
-                          screens: {
-                            Store: {
-                              path: "store",
-                              screens: {
-                                CheckoutThankYou: "checkout/thank-you",
-                                Cart: "cart",
-                                Products: "products",
-                                Product: "products/product",
-                                Collections: "collections",
-                              },
-                            },
-                            Account: {
-                              screens: {
-                                OrderDetails: "orders/:orderId",
-                              },
-                            },
-                          },
-                        },
-                      }}
+                      // React Navigation 7 no longer lets navigate() reach a screen inside a
+                      // nested navigator by name (e.g. navigate(Routes.Checkout) or
+                      // navigate(Routes.OrderDetails) from another stack). The app relies on
+                      // that, so keep the v6 behaviour.
+                      navigationInChildEnabled
+                      linking={linking}
                     >
-                      <Tab.Navigator
-                        screenOptions={() => ({
-                          headerShown: false,
-                          tabBarLabelStyle: {
-                            fontSize: 11,
-                          },
-                          tabBarStyle: {
-                            backgroundColor: appTheme.colors.tabBar,
-                          },
-                          tabBarHideOnKeyboard: true,
-                        })}
-                        initialRouteName={tabs[0].name}
-                        tabBar={(props) => <TabBar {...props} />}
-                      >
-                        {tabs.map((tab) => (
-                          <Tab.Screen
-                            options={{
-                              tabBarIcon: tab.icon,
-                            }}
-                            name={tab.name}
-                            component={tab.component}
-                            navigationKey={tab.name}
-                            key={tab.name}
-                          />
-                        ))}
-                      </Tab.Navigator>
+                      {/* Native UITabBar on iOS (AppTabs.ios.js), JS pill tab bar on Android (AppTabs.js) */}
+                      <AppTabs />
                     </NavigationContainer>
                   </LoginHandler>
                 </AgeVerification>

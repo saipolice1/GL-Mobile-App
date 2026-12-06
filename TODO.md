@@ -1,3 +1,23 @@
+## Status 2026-12-03 — 1.0.19 submitted
+- [ ] ⚠️ Apple ITMS-90725 (warning on 1.0.19 build 22): from **April 2027** iOS uploads must use the **iOS 27 SDK / Xcode 27** — likely needs an Expo SDK upgrade (app is on SDK 54) + EAS build image update; plan together with the certificate renewal in Jan 2027
+- [x] Age Rating answers updated (Social Media/Under-13/Shared Location: No) during 1.0.19 submission
+- [ ] Confirm China mainland is NOT in availability (else Security Assessment + AIGC declaration due 2027-01-31)
+- [ ] ⚠️ Apple distribution certificate expires **2027-02-06** (team QG6UXC9495) — renew before then
+- [x] Android **1.0.19 / versionCode 24** built (release/1.0.19 @ 81daac2): https://expo.dev/artifacts/eas/GewRja_lDkUu-xiK-miuBQxtfFL3XKyhdRgekPY_rHs.aab — on Internal testing (track inactive while suspended; no pre-launch report), owner promoting to Production + Send for review
+- [x] 2026-12-03: production release 24 (100%) + trader status submitted for Google review
+- [x] Google approved 1.0.19 (versionCode 24) — app reinstated and live on Google Play
+- [x] iOS **1.0.19 / build 22** built, uploaded to App Store Connect (ascAppId 6758839608) and verified on iPhone via TestFlight (2026-12-03)
+- [x] 2026-12-03: App Store version 1.0.19 (build 22) submitted for Apple review
+- [x] Apple rejected 1.0.19 (2.1a, iPad Air): demo account password had changed + login failed silently. Fixed: login errors shown, Forgot password added (OTA v2026-12-03.1 to 1.0.19 + 1.0.18); verified on TestFlight
+- [x] 2026-12-03: demo account password restored in Wix (same as in App Review Information), replied to Apple, resubmitted build 22
+- [x] 2026-12-04: Apple 2.3.6 (Accurate Metadata): age rating said app has In-App Controls (Age Assurance/Parental Controls) — the 18+ screen is a self-declaration, not age assurance → set both to "None", reply, resubmit build 22
+- [ ] Apple review of 1.0.19 (2nd resubmission) → release
+- [ ] **Parked:** logo shine (slow, soft sweep) + logo-before-progress-bar fix on branch `feature/logo-shine` @ f347fbe — owner-approved look; merge into release/1.0.19 and publish as OTA after Apple approves 1.0.19 (JS only, no build needed)
+- [ ] After both stores approve: merge `release/1.0.19` into `main`; OTAs for runtime 1.0.19 come from then on
+- [ ] Optional: make camera optional (`uses-feature android.hardware.camera required=false`) to regain ~450 camera-less devices (Chromebooks, tablets, cars) — needs a build
+- [ ] Reply to the Play review (logged out / empty cart) once live
+- Note: versionCodes 22/23 were cancelled builds (never uploaded); EAS build numbers never go back
+
 # TODO / Parked Tasks
 
 Keep this file up to date and pushed — Codespace-local notes are lost when a Codespace is deleted.
@@ -26,7 +46,7 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 - [ ] New Android production build (1.0.18, next versionCode) + submit to Play; deactivate versionCode 21 per Google's resubmit steps
 - [x] Checkout session fix (Sentry GL-MOBILE-APP-A, `SESSION_BY_ID_NOT_FOUND_OR_NOT_ACTIVE`) — OTA `2026-11-10.2`
 - [ ] Ask Google (appeal / Play Console help) whether the suspended listing can be restored or a new app is required
-- [ ] Merge hotfix into `release/1.0.19` too
+- [x] Merge hotfix into `release/1.0.19` too
 
 ## ⏰ Wix checkout API deprecation — before 2027-02-01
 - [x] Re-check Wix docs for the removal date of Cart V1 / Checkout V1 — confirmed 1 Feb 2027
@@ -75,13 +95,19 @@ Keep this file up to date and pushed — Codespace-local notes are lost when a C
 ## Next store build: v1.0.19
 
 - [x] Restore all missing changes above first
-- [ ] Add `expo-blur` (native module — build only, not OTA) — real glass on the floating pill tab bar
+- [x] ~~Add `expo-blur` glass to the pill tab bar~~ — replaced by the native iOS tab bar (below); expo-blur / expo-glass-effect removed
+- [ ] Native iOS tab bar — branch `feature/native-tabs` (react-native-bottom-tabs 1.5.1, React Navigation 7). Native module: needs a new iOS build, never OTA it to a binary without it. Test on device before merging:
+  - iOS 26: Liquid Glass bar + draggable lens; iOS 18: standard bar; SF Symbols (filled when selected), brown active tint, Cart badge updates on add/remove
+  - tab bar hidden on Checkout + thank-you, back from checkout (cart and "Buy now"), "Continue Shopping", re-tapping a tab pops its stack
+  - bottom of Home/Search/Chat/Account/Cart/Order details not hidden behind the bar (iOS clearance 90pt)
+  - deep links: `graftonliquor://store/checkout/thank-you?orderId=…` (Afterpay), `graftonliquor://store/cart`, order notification tap → Order details
+  - Android unchanged: pill, lens bubble, magnify-on-press, badge, hides on keyboard/checkout
 - [ ] Update Expo/React Native to latest SDK 54 patches (`npx expo install --fix`; e.g. expo 54.0.33 → 54.0.37) — Sentry GL-MOBILE-APP-E native crash `EXC_BAD_ACCESS` in `RuntimeScheduler_Modern::updateRendering` during background launch (iPhone 17 Pro Max, iOS 27.0.1, App Store 1.0.18+21, 2026-11-03, 1 event)
 - [ ] Make EAS build upload React Native dSYMs to Sentry (React.framework frames currently unsymbolicated: "ZTUM", "Unknown function")
 - [x] Add session-not-active retry to product "Buy now" checkout (ProductScreen) — done in `feature/cart-v2`
-- [ ] Bump `app.json` version to 1.0.19 (new runtime; versionCode handled by EAS remote autoIncrement)
+- [x] Bump `app.json` version to 1.0.19 (done on `release/1.0.19` — never OTA this branch to 1.0.18: ExpoBlur native module missing there)
 - [ ] Test on a development build (not Expo Go) — `expo-dev-client` already added
-  - [ ] Register iPhone: `npx eas-cli device:create` (iOS Stolen Device Protection may add a 1-hour security delay to installing the profile away from home/work)
+  - [x] Register iPhone: `npx eas-cli device:create` (iOS Stolen Device Protection may add a 1-hour security delay to installing the profile away from home/work)
   - [ ] `npx eas-cli build --profile development --platform ios`
 - [ ] `eas build --platform all --profile production`
 - [ ] `eas submit` to App Store / Google Play
