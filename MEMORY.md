@@ -1,10 +1,36 @@
 # Grafton Liquor project memory
 
+## 22/12/26 — Wix audit follow-up
+
+**Current recommendation following the Wix repository audit.** Keep improving the current store while preparing the app for both catalogue versions. Defer the Wix-hosted storefront migration pending site-specific eligibility and mobile readiness. The owner’s long-term choice remains Custom + Wix with no extra recurring hosting cost targeted. Live driver tracking remains parked. This update records findings and proposals only. See [the action list](TODO.md#wix-audit-actions).
+
+### Urgent follow-up in the Wix repository
+
+The owner supplied an audit from `saipolice1/grafton-liquor`. It reports two urgent access-control findings and failed order and restock notifications. This session reviewed the mobile source and Wix documentation only. Live behaviour, any misuse and remediation status are unverified here. Prioritise the two security items before feature work. Keep incident details, credentials, member data and logs out of this public repository. Refer to the original Wix audit privately.
+
+- Review privileged notification access and member-data access separately. Verify server-side permissions, check relevant logs and test that legitimate customers and staff can still use their intended flows. Record evidence and remediation status privately.
+- Investigate order and back-in-stock delivery independently. Verify event subscriptions and handlers against the current catalogue. Test with controlled recipients before considering a catalogue change. Recheck catalogue-specific event names on V3.
+
+### Catalogue compatibility and pagination
+
+- **Reported by the Wix audit** — The store uses Catalog V1 and has 1,014 products without options or variants. Treat this as a dated snapshot. The audit counted 25 usage sites. A separate search of this mobile revision found product or collection references across 18 JavaScript files. Those counts measure different things.
+- **Eligibility** — [Wix’s migration guide](https://support.wix.com/en/article/wix-headless-moving-your-wix-site-to-a-headless-site) requires the new catalogue. [Wix’s catalogue migration notice](https://support.wix.com/en/article/wix-stores-request-migrating-site-to-the-new-product-catalog) describes a general restriction on existing-store upgrades. The Headless button alone does not prove eligibility. Check the catalogue banner and obtain written confirmation from Wix for this store, including the upgrade path and reversibility. Do not assume switching back to the old storefront restores V1.
+- **Confirmed in the mobile source** — [Startup](components/AppIntro/AppIntroScreen.js#L48), [Home](screens/home/HomeScreen.js#L144) and [Search](screens/search/SearchScreen.js#L281) can stop paging when the accumulated list reaches 1,000. The count is checked after filtering each page. A total of 1,014 therefore does not prove 14 missing products. Compare eligible IDs across complete pages and cached views. This is separate from issue 10’s 20-item View All limit.
+- **Proposed service** — Detect the [Wix catalogue version](https://dev.wix.com/docs/api-reference/business-solutions/stores/catalog-versioning/introduction), then select the matching V1 or V3 API. Return one consistent product, category, stock and pricing format to screens. Preserve identifiers, product restrictions, variants, cart references and reorder behaviour. Separate caches by version and invalidate partial results. Cart V2 and the Stores catalogue are different systems.
+- **Rollout** — Keep production on V1 during verification. Use a separate V3 test store and test the same customer flows on both versions. Verify compatibility with installed iOS and Android builds, older clients and the OTA runtime before deciding how to release. Confirm adoption and a recovery plan before any production catalogue change.
+
+### Website audit snapshot
+
+- The supplied audit counted 25 page files, 20 empty templates, seven backend functions and four data collections. It identified age checks, app-download and push pages, Expo notifications and no scheduled jobs, web modules or extra packages. Recheck these against the Wix repository before implementation.
+- Four current mobile integrations cover push registration, restock requests, analytics and app configuration. An additional admin screen appears unlinked and the audit reports a request mismatch. The current mobile source has no call to the legacy member lookup. Check older releases before retiring any integration.
+- The audit expects Wix Stores, Gift Cards and Members Area support. Verify Starshipit, Tips, Checkout Requirements, WebMCP, payment methods including Afterpay and the actual subscription. Plan to rebuild forms and chat. Inventory roughly 1,050 URLs, including shared products, policies, the linked PDF, chat and payment returns.
+- **Alternatives** — Continue with the current site now. Revisit Wix-managed hosting after eligibility is confirmed. An externally hosted storefront using the existing backend remains a fallback subject to hosting costs, domain routing and app compatibility. No hosting change or plan upgrade has been authorised.
+
 ## 22/12/26 — Custom storefront with Wix hosting
 
 **Decision.** The owner chose Custom + Wix for Grafton Liquor. The goal is to control the storefront code and design while using the existing Wix subscription for hosting and commerce. Keep [the mobile app review](TODO.md#critical-issues) separate. Live driver tracking remains parked.
 
-**Where we stopped.** The owner’s screenshot shows **Start Migration** in Wix Dashboard → Headless Settings → Headless migration. This confirms the option is visible. Eligibility, supported apps and actual account charges still need checking. No migration, catalogue change, new website repository or launch was confirmed. The next step is to review the setup screen and app compatibility list with the owner. See the [migration checklist](TODO.md#website-migration-checklist).
+**Earlier dashboard check.** The owner’s screenshot shows **Start Migration** in Wix Dashboard → Headless Settings → Headless migration. No migration, catalogue change, new website repository or launch was confirmed. The [audit follow-up](#catalogue-compatibility-and-pagination) takes priority over the [migration checklist](TODO.md#website-migration-checklist).
 
 ### Website costs and architecture
 

@@ -1,3 +1,34 @@
+## 22/12/26 — Wix audit follow-up
+
+### Wix audit actions
+
+Keep the current website running. **Defer Headless migration and production catalogue changes** pending Wix confirmation and a tested mobile rollout. Live delivery tracking remains parked. See [audit notes](MEMORY.md#website-audit-snapshot) and [mobile findings](MEMORY.md#catalogue-compatibility-and-pagination).
+
+#### Immediate priorities in the Wix repository
+
+- [ ] **1. Privileged notifications** — Address the first access-control finding in the private audit. Verify server-side staff authorisation and review logs privately.
+- [ ] **2. Member privacy** — Address the second access-control finding. Verify that each caller can access only authorised information and test older app versions.
+- [ ] **3. Order notifications** — Trace the reported event failure from a test order to the intended test device. Verify correct order links and no duplicate messages.
+- [ ] **4. Restock notifications** — Verify the stock-change handler, subscriptions and delivery to a controlled recipient. Check the equivalent V3 events separately.
+- [ ] **5. Existing website** — Investigate cart delivery options and slow mobile Home loading while the storefront migration is deferred.
+
+#### Mobile app work
+
+- [ ] **6. Critical mobile issues** — Prioritise the [seven existing risks](#critical-issues), especially exact order matching, confirmation, stock quantities, failed cart loads and shared-device privacy.
+- [ ] **7. Full catalogue paging** — Replace the 1,000-item stopping rules in AppIntroScreen, HomeScreen and SearchScreen. Preserve restricted-product filtering and use unfiltered page size or API pagination metadata to determine completion.
+- [ ] **8. Catalogue regression tests** — Check 999, 1,000, 1,001 and 1,014 products, filtered pages, duplicates, stale caches and final-page search results. Compare eligible product IDs before and after refresh.
+- [ ] **9. Startup and UI** — Measure the [intro delay](#startup-and-ota), separate first render from catalogue loading and continue the [UI backlog](#ui-and-ux-improvements) independently of website migration.
+- [ ] **10. V1 and V3 support** — Inventory catalogue callers, build a shared version-aware service and align product IDs, categories, images, prices, stock, options and cart references.
+- [ ] **11. Separate V3 test store** — Compare browsing, search, filters, favourites, restrictions, variants, cart, checkout, reorder and notifications with the existing V1 flow on iOS and Android.
+- [ ] **12. Release readiness** — Check OTA compatibility versus a native build, update adoption, older-client handling and recovery options before any production catalogue switch.
+
+#### Wix eligibility and migration decision
+
+- [ ] **13. Verify site-specific eligibility** — Check Dashboard → Catalog → Store Products for a new catalogue banner. Record any Headless requirements and unsupported apps without accepting an upgrade.
+- [ ] **14. Ask Wix Support** — Confirm the reported V1 status, whether and when this store can move to V3, whether the change is reversible and whether current hosting costs would change.
+- [ ] **15. Validate integrations** — Confirm Starshipit, Tips, Checkout Requirements, WebMCP, Afterpay, forms and chat. Map the approximately 1,050 reported URLs and preserve app dependencies.
+- [ ] **16. Revisit the storefront decision** — Resume the Wix-hosted plan once eligibility and app readiness are confirmed. Consider external hosting only if needed and review its costs and domain routing first.
+
 ## 22/12/26 — Custom storefront with Wix hosting
 
 The owner chose a custom website using the existing Wix business. Target roughly NZ$50/month total for the current subscription and $0 additional recurring hosting fees, pending account checks. See [website costs and architecture](MEMORY.md#website-costs-and-architecture) and [migration dependencies](MEMORY.md#migration-dependencies-and-launch).
@@ -6,7 +37,7 @@ The owner chose a custom website using the existing Wix business. Target roughly
 
 - [x] **Confirm direction** — Keep Wix hosting, inventory, members, ordering, dashboard and hosted checkout. Build the customer-facing storefront in code.
 - [x] **Locate the migration option** — The owner’s screenshot shows Start Migration in Headless Settings. No migration or launch has been confirmed.
-- [ ] **Next step** — Review the existing site’s Start Migration screens with the owner. Capture the supported and unsupported app list and any plan or catalogue prompts before proceeding.
+- [ ] **Before migration** — Review the setup screens with the owner after the [Wix audit actions](#wix-audit-actions). Record any remaining app, plan or catalogue warnings before proceeding.
 - [ ] **Check costs** — Confirm that the current plan covers Wix-managed hosting, the domain and online payments. Identify any optional paid replacements before agreeing to additional costs.
 - [ ] **Check catalogue compatibility** — Verify the custom domain and Wix Stores catalogue version. Test the mobile app’s product, collection, variant, stock and restricted-product logic before changing catalogue versions.
 - [ ] **Audit Wix integrations** — Map Velo page code, web modules, HTTP functions, scheduled jobs, forms, chat, emails and automations. Identify what must be rebuilt.
