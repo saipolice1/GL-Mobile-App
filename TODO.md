@@ -1,3 +1,14 @@
+## 22/12/26 — Potential issues and improvements
+
+See [project memory for 22 December 2026](MEMORY.md) for all 15 findings, screen-by-screen suggestions, startup timings, OTA options, test cases and sources. Review only. Implementation and release decisions are open.
+
+- [ ] Investigate order matching, delivery status, payment confirmation, cart quantities, failed cart loads, adult handover and shared-device privacy (issues 1–7).
+- [ ] Verify delivery rules, prices, catalogue completeness, filters, address selection, notes, FAQ copy and reorder variants (issues 8–15).
+- [ ] Check the published licence, hosted age declarations, address lookup provider, permission prompts and restricted-product coverage.
+- [ ] Measure startup on iOS and Android. Evaluate removing the fixed 2.8-second wait, keeping the age gate and loading products in the background. Reconcile with the separate parked logo-shine branch.
+- [ ] Review the proposed UI changes and staged OTA plan for runtime 1.0.19. No rollout scheduled.
+- **Parked by owner** — Live delivery tracking for the store’s own drivers, including dispatch, GPS, map and ETA. Leave out of the current UI work.
+
 ## Status 2026-12-03 — 1.0.19 submitted
 - [ ] ⚠️ Apple ITMS-90725 (warning on 1.0.19 build 22): from **April 2027** iOS uploads must use the **iOS 27 SDK / Xcode 27** — likely needs an Expo SDK upgrade (app is on SDK 54) + EAS build image update; plan together with the certificate renewal in Jan 2027
 - [x] Age Rating answers updated (Social Media/Under-13/Shared Location: No) during 1.0.19 submission
