@@ -1,3 +1,10 @@
+## 22/12/26 — Remediation status
+
+- [ ] **Startup delay (mobile)** — Implemented on 22/12/26 and passing simulated tests, on branch `feature/faster-startup`. Not merged or released. Next: iPhone and Android checks (cached, fresh install, slow, offline, age screen, notification link), then OTA for runtime 1.0.19.
+- [ ] **Decide OTA restart timing** — A downloaded update still restarts the app immediately. The long intro used to hide most of that. Consider applying routine updates on the next launch.
+- [ ] **Audit items 1 and 2** — Handled in the Wix repository. Status is tracked privately.
+- [ ] **Audit items 3 and 4** — Order and restock notifications remain separate follow-ups.
+
 ## 22/12/26 — Wix audit follow-up
 
 ### Wix audit actions
@@ -121,7 +128,7 @@ Proposed changes to evaluate. See [the design notes and suggested priorities](ME
 
 ### Startup and OTA
 
-- [ ] **Reduce startup delay** — Test cutting the fixed 2.8-second logo minimum to 0.5 seconds or removing it. Try a 2-second timeout, 100 ms progress completion and 200 ms fade. Preserve the age gate and check the parked logo-shine branch.
+- [ ] **Reduce startup delay** — Minimum, timeout and catalogue wait removed in code on 22/12/26, with a 200 ms fade, on branch `feature/faster-startup`. Awaiting device checks and release. The parked logo-shine branch edits the same file and will need reworking.
 - [ ] **Improve loading** — Show cached products promptly, refresh in the background, remove duplicate requests, optimise images and keep existing content visible during refresh.
 - [ ] **Avoid a second intro** — Evaluate applying routine downloaded updates on the next launch. Protect checkout and preserve the urgent update path.
 - [ ] **Verify on devices** — Measure cold start, cached launch, resume, offline use and notification links on iOS and Android. See [timing estimates](MEMORY.md#startup-delay-and-ota-behaviour).

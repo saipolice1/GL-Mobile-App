@@ -22,6 +22,7 @@ import { AppErrorBoundary } from "./components/ErrorBoundary/AppErrorBoundary";
 import { AgeVerification } from "./components/AgeVerification/AgeVerification";
 import { AppIntroScreen } from "./components/AppIntro/AppIntroScreen";
 import { theme as appTheme } from "./styles/theme";
+import { AppReadySignal } from "./context/AppReadyContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { NotificationPermissionBanner } from "./components/Notifications/NotificationPermissionBanner";
 import { trackAppOpen } from "./services/visitorTracking";
@@ -228,6 +229,7 @@ function App() {
                     >
                       {/* Native UITabBar on iOS (AppTabs.ios.js), JS pill tab bar on Android (AppTabs.js) */}
                       <AppTabs />
+                      <AppReadySignal />
                     </NavigationContainer>
                   </LoginHandler>
                 </AgeVerification>

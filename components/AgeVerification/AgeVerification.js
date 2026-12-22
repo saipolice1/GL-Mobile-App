@@ -19,13 +19,20 @@ const AGE_VERIFIED_KEY = '@age_verified';
 
 export const AgeVerification = ({ children }) => {
   const [isVerified, setIsVerified] = useState(null); // null = still checking
-  const { introComplete } = useAppReady();
+  const { introComplete, markContentReady } = useAppReady();
 
   useEffect(() => {
-    AsyncStorage.getItem(AGE_VERIFIED_KEY).then(val => {
-      setIsVerified(val === 'true');
-    });
+    AsyncStorage.getItem(AGE_VERIFIED_KEY)
+      .then(val => setIsVerified(val === 'true'))
+      // Can't read the saved answer — ask again rather than let anyone through
+      .catch(() => setIsVerified(false));
   }, []);
+
+  // The age gate is the first thing to show, so the intro can make way for it.
+  // (Once verified, AppReadySignal does this when the first screen is mounted.)
+  useEffect(() => {
+    if (isVerified === false) markContentReady();
+  }, [isVerified, markContentReady]);
 
   const handleVerify = async () => {
     await AsyncStorage.setItem(AGE_VERIFIED_KEY, 'true');

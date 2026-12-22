@@ -1,5 +1,15 @@
 # Grafton Liquor project memory
 
+## 22/12/26 — Startup delay removed (branch `feature/faster-startup`, awaiting device checks)
+
+This supersedes the timings under [Startup delay and OTA behaviour](#startup-delay-and-ota-behaviour).
+
+- **How the intro ends now** — [AppIntroScreen](components/AppIntro/AppIntroScreen.js) closes when the logo has drawn and there is something to show: the age screen, or the first app screen (`AppReadySignal` in [AppReadyContext](context/AppReadyContext.js)). There is no minimum time and no wait for products.
+- **Catalogue** — [services/catalogue.js](services/catalogue.js) is the one place that downloads all products. Startup, Home and Search share it, so simultaneous requests become one download. The existing 1,000-product stop is unchanged.
+- **Age screen** — Still shown until the customer confirms. If the saved answer cannot be read, it asks again.
+- **Not changed** — Session restore, cart, OTA update code, native config and dependencies.
+- **Wix security work** — Handled in the Wix repository and tracked privately.
+
 ## 22/12/26 — Wix audit follow-up
 
 **Current recommendation following the Wix repository audit.** Keep improving the current store while preparing the app for both catalogue versions. Defer the Wix-hosted storefront migration pending site-specific eligibility and mobile readiness. The owner’s long-term choice remains Custom + Wix with no extra recurring hosting cost targeted. Live driver tracking remains parked. This update records findings and proposals only. See [the action list](TODO.md#wix-audit-actions).

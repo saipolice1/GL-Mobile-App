@@ -20,7 +20,8 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../styles/theme';
 import { IS_TABLET, rs } from '../../utils/responsive';
 import { wixCient } from '../../authentication/wixClient';
-import { getCachedProducts, clearProductCache } from '../../services/productCache';
+import { clearProductCache } from '../../services/productCache';
+import { ALL_PRODUCTS_KEY, ALL_PRODUCTS_STALE_MS, loadCatalogue } from '../../services/catalogue';
 import { getRecentSearches, addRecentSearch, clearRecentSearches } from '../../utils/recentSearches';
 import { TAB_BAR_CLEARANCE } from '../../constants/layout';
 import { LowStockBadge, InCartBadge } from '../../components/Badges/ProductBadges';
@@ -244,45 +245,13 @@ export const SearchScreen = ({ navigation }) => {
     },
   });
 
-  // Fetch all products — use shared AsyncStorage cache first (populated by HomeScreen)
+  // Fetch all products — cache first, shared with the startup prefetch
   const { data: allProducts = [], isLoading: isLoadingAll, refetch, isRefetching } = useQuery({
-    queryKey: ['all-products'],
-    staleTime: 5 * 60 * 1000,
+    queryKey: ALL_PRODUCTS_KEY,
+    staleTime: ALL_PRODUCTS_STALE_MS,
     queryFn: async () => {
       try {
-        // Try shared cache first to avoid duplicate API calls
-        const cached = await getCachedProducts();
-        if (cached && cached.length > 0) {
-          console.log(`SearchScreen: Using ${cached.length} cached products`);
-          return cached;
-        }
-
-        // Fallback: fetch fresh if cache is empty
-        let allItems = [];
-        let offset = 0;
-        const pageSize = 100;
-
-        while (true) {
-          const response = await wixCient.products
-            .queryProducts()
-            .skip(offset)
-            .limit(pageSize)
-            .find();
-
-          const items = response?.items || [];
-          // rawLength = unfiltered page size (tobacco filter), so paging doesn't stop early
-          const pageCount = response?.rawLength ?? items.length;
-          if (pageCount === 0) break;
-
-          allItems = [...allItems, ...items];
-          offset += pageSize;
-
-          if (pageCount < pageSize) break;
-          if (allItems.length >= 1000) break;
-        }
-
-        console.log(`SearchScreen: Fetched ${allItems.length} products fresh`);
-        return allItems;
+        return await loadCatalogue();
       } catch (error) {
         console.log('Products fetch error:', error);
         return [];

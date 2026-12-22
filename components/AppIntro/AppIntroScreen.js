@@ -3,59 +3,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
-import { wixCient } from '../../authentication/wixClient';
 import { AppReadyProvider, useAppReady } from '../../context/AppReadyContext';
-import { cacheProducts, getCachedProducts } from '../../services/productCache';
+import { ALL_PRODUCTS_KEY, ALL_PRODUCTS_STALE_MS, loadCatalogue } from '../../services/catalogue';
 
-// Min time the logo is visible after it first appears on screen
-const MIN_SHOW_MS = 2800;
-// Hard cap — never block longer than this even on very slow networks
-const MAX_SHOW_MS = 7000;
-const FADE_OUT_MS = 400;
-
-// Module-level: records when IntroOverlay's useEffect first fires (first paint).
-// Using a module-level var instead of a ref means remounts don't reset the clock.
-let _paintedAt = null;
-
-async function prefetchAllProducts(queryClient) {
-  try {
-    // Already in RQ memory cache — nothing to do
-    if (queryClient.getQueryData(['all-products'])?.length > 0) return;
-
-    // Fresh AsyncStorage cache — hydrate RQ from it (fast path)
-    const stored = await getCachedProducts();
-    if (stored?.length > 0) {
-      queryClient.setQueryData(['all-products'], stored);
-      console.log(`✅ Hydrated ${stored.length} products from cache`);
-      return;
-    }
-
-    // Cold start — fetch all pages from Wix
-    let allItems = [];
-    let offset = 0;
-    while (true) {
-      const response = await wixCient.products
-        .queryProducts()
-        .skip(offset)
-        .limit(100)
-        .find();
-      const items = response?.items || [];
-      // rawLength = unfiltered page size (tobacco filter), so paging doesn't stop early
-      const pageCount = response?.rawLength ?? items.length;
-      if (!pageCount) break;
-      allItems = [...allItems, ...items];
-      offset += 100;
-      if (pageCount < 100 || allItems.length >= 1000) break;
-    }
-    if (allItems.length > 0) {
-      queryClient.setQueryData(['all-products'], allItems);
-      await cacheProducts(allItems);
-      console.log(`✅ Prefetched ${allItems.length} products`);
-    }
-  } catch (e) {
-    console.log('Prefetch skipped:', e?.message);
-  }
-}
+const FADE_OUT_MS = 200;
+// If the logo never reports that it has drawn, stop waiting for it after this long
+const LOGO_FALLBACK_MS = 600;
 
 // Hide the native launch screen once (logo loaded, or fallback timer)
 let _splashHidden = false;
@@ -65,53 +18,45 @@ function hideSplash() {
   SplashScreen.hideAsync().catch(() => {});
 }
 
+// Covers the app with the logo until there is something to show underneath: the
+// first screen, or the age gate. It never waits for a timer or for products.
 const IntroOverlay = ({ children }) => {
-  const { markIntroComplete } = useAppReady();
+  const { contentReady, introComplete, markIntroComplete } = useAppReady();
   const queryClient = useQueryClient();
-  const [overlayVisible, setOverlayVisible] = useState(true);
+  // Already played this launch (e.g. remounted by signing out) — don't show it again
+  const [overlayVisible, setOverlayVisible] = useState(!introComplete);
+  const [logoDrawn, setLogoDrawn] = useState(_splashHidden);
+  // Only show the progress bar if we are still loading once the logo takes over
+  // from the launch screen; otherwise it would just flash.
+  const [showProgress, setShowProgress] = useState(false);
+  const contentReadyRef = useRef(contentReady);
+  contentReadyRef.current = contentReady;
   const fade = useRef(new Animated.Value(1)).current;
   const progress = useRef(new Animated.Value(0)).current;
-  const fadedOut = useRef(false);
-  const minReached = useRef(false);
-  const productsReady = useRef(false);
 
-  const doFadeOut = useCallback(() => {
-    if (fadedOut.current) return;
-    fadedOut.current = true;
-    // Complete the progress bar quickly, then fade the overlay out
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: false,
-    }).start(() => {
-      Animated.timing(fade, {
-        toValue: 0,
-        duration: FADE_OUT_MS,
-        useNativeDriver: true,
-      }).start(() => {
-        markIntroComplete();
-        setOverlayVisible(false);
-      });
-    });
+  // Keep the native launch screen up until the intro logo has drawn so the
+  // handover never shows a white screen.
+  const handleLogoDrawn = useCallback(() => {
+    hideSplash();
+    setShowProgress(shown => shown || !contentReadyRef.current);
+    setLogoDrawn(true);
   }, []);
 
-  const checkDone = useCallback(() => {
-    if (minReached.current && productsReady.current) doFadeOut();
-  }, [doFadeOut]);
+  useEffect(() => {
+    // Products load in the background: device cache first, otherwise from Wix.
+    // Search uses the same query, so opening it early joins this request.
+    queryClient.prefetchQuery({
+      queryKey: ALL_PRODUCTS_KEY,
+      queryFn: () => loadCatalogue(),
+      staleTime: ALL_PRODUCTS_STALE_MS,
+    });
+  }, [queryClient]);
 
   useEffect(() => {
-    // Keep the native launch screen up until the intro logo has drawn (see the
-    // logo's onLoad) so the handover never shows the progress bar without the
-    // logo; fall back after a short wait in case onLoad never fires.
-    const splashFallback = setTimeout(hideSplash, 600);
-
-    // Capture when the screen was first painted (survives re-runs via _paintedAt guard)
-    if (!_paintedAt) _paintedAt = Date.now();
-
-    // ── Progress bar ──────────────────────────────────────────────────────────
-    // Moves quickly to 60%, then creeps towards 90% while products load.
-    // doFadeOut() completes it to 100% just before the overlay fades.
-    Animated.sequence([
+    if (!overlayVisible) return undefined;
+    const logoFallback = setTimeout(handleLogoDrawn, LOGO_FALLBACK_MS);
+    // Moves quickly to 60%, then creeps towards 90% while loading
+    const loading = Animated.sequence([
       Animated.timing(progress, {
         toValue: 0.6,
         duration: 1200,
@@ -124,58 +69,51 @@ const IntroOverlay = ({ children }) => {
         easing: Easing.out(Easing.cubic),
         useNativeDriver: false,
       }),
-    ]).start();
-
-    // ── Min timer ─────────────────────────────────────────────────────────────
-    // Guarantees logo is visible for MIN_SHOW_MS from the moment it first painted.
-    // Accounts for any time already elapsed if this effect re-runs due to a remount.
-    const elapsed = Date.now() - _paintedAt;
-    const minRemaining = Math.max(MIN_SHOW_MS - elapsed, 400);
-
-    const minTimer = setTimeout(() => {
-      minReached.current = true;
-      checkDone();
-    }, minRemaining);
-
-    // ── Max timer ─────────────────────────────────────────────────────────────
-    // Hard cap so a slow network never blocks the user indefinitely.
-    const maxTimer = setTimeout(() => {
-      productsReady.current = true;
-      checkDone();
-    }, Math.max(MAX_SHOW_MS - elapsed, minRemaining + 500));
-
-    // ── Product prefetch ──────────────────────────────────────────────────────
-    // Runs in background. When done, signals productsReady so the intro can end
-    // as soon as the min time is also up — no skeleton on first search.
-    prefetchAllProducts(queryClient).then(() => {
-      productsReady.current = true;
-      checkDone();
-    });
-
+    ]);
+    loading.start();
     return () => {
-      clearTimeout(splashFallback);
-      clearTimeout(minTimer);
-      clearTimeout(maxTimer);
+      clearTimeout(logoFallback);
+      loading.stop();
     };
-  }, [checkDone]);
+  }, []);
+
+  useEffect(() => {
+    if (!overlayVisible || !contentReady || !logoDrawn) return;
+    // Lets the age gate appear over the fading logo rather than after a white gap
+    markIntroComplete();
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: FADE_OUT_MS,
+      useNativeDriver: false,
+    }).start();
+    Animated.timing(fade, {
+      toValue: 0,
+      duration: FADE_OUT_MS,
+      useNativeDriver: true,
+    }).start(() => setOverlayVisible(false));
+  }, [contentReady, logoDrawn]);
 
   return (
     <View style={{ flex: 1 }}>
       {children}
       {overlayVisible && (
-        <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, { opacity: fade }]}>
+        <Animated.View
+          style={[StyleSheet.absoluteFill, styles.overlay, { opacity: fade }]}
+          // Taps go straight to the app as soon as the logo starts fading
+          pointerEvents={introComplete ? 'none' : 'auto'}
+        >
           <Image
             source={require('../../assets/icon.png')}
             style={styles.logo}
             resizeMode="contain"
             fadeDuration={0}
-            onLoad={hideSplash}
+            onLoad={handleLogoDrawn}
             onError={() => {
-              hideSplash();
+              handleLogoDrawn();
               Sentry.captureMessage('AppIntro: logo image failed to load', { level: 'warning' });
             }}
           />
-          <View style={styles.progressTrack}>
+          <View style={[styles.progressTrack, { opacity: showProgress ? 1 : 0 }]}>
             <Animated.View
               style={[
                 styles.progressFill,

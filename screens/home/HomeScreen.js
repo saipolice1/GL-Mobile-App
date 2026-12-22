@@ -26,9 +26,9 @@ import { theme } from '../../styles/theme';
 import { wixCient } from '../../authentication/wixClient';
 import { getCart } from '../../services/cart';
 import { getBestSellers, getBestSellersAlgorithmId, getRecommendations } from '../../utils/wixRecommendations';
+import { loadCatalogue } from '../../services/catalogue';
 import { 
   getCachedProducts, 
-  cacheProducts, 
   getCachedCollections, 
   cacheCollections 
 } from '../../services/productCache';
@@ -140,57 +140,6 @@ export const HomeScreen = ({ navigation }) => {
     queryKey: ['products', selectedCategory, collections],
     queryFn: async () => {
       try {
-        // Helper function to fetch all products with pagination
-        const fetchAllProducts = async (queryBuilder, maxProducts = 1000) => {
-          let allProducts = [];
-          let offset = 0;
-          const pageSize = 100; // Wix max per request
-          
-          while (allProducts.length < maxProducts) {
-            const response = await queryBuilder
-              .skip(offset)
-              .limit(pageSize)
-              .find();
-            
-            const items = response?.items || [];
-            // rawLength = unfiltered page size (tobacco filter), so paging doesn't stop early
-            const pageCount = response?.rawLength ?? items.length;
-            if (pageCount === 0) break;
-            
-            allProducts = [...allProducts, ...items];
-            offset += pageSize;
-            
-            // If we got less than pageSize, we've reached the end
-            if (pageCount < pageSize) break;
-          }
-          
-          console.log(`Fetched ${allProducts.length} total products`);
-          return allProducts;
-        };
-
-        // Helper function to fetch with cache-first strategy
-        const fetchWithCache = async (fetchFn, shouldCache = true) => {
-          // For "All Products" view, use cache-first approach
-          const cached = await getCachedProducts();
-          if (cached && cached.length > 0) {
-            console.log('📦 Using cached products for instant display');
-            // Refresh cache in background (non-blocking)
-            fetchFn().then(fresh => {
-              if (fresh && fresh.length > 0 && shouldCache) {
-                cacheProducts(fresh);
-              }
-            }).catch(() => {});
-            return cached;
-          }
-          
-          // No cache - fetch from API
-          const fresh = await fetchFn();
-          if (fresh && fresh.length > 0 && shouldCache) {
-            cacheProducts(fresh);
-          }
-          return fresh;
-        };
-
         if (selectedCategory === 'trending') {
           // Use Wix Recommendations API for best sellers
           
@@ -279,10 +228,7 @@ export const HomeScreen = ({ navigation }) => {
             // Check if it's "All Products" collection - use cache-first pagination
             if (collection.slug === 'all-products' || collection._id === '00000000-000000-000000-000000000001') {
               console.log('Fetching ALL products with caching...');
-              return await fetchWithCache(
-                () => fetchAllProducts(wixCient.products.queryProducts()),
-                true // Enable caching for all products
-              );
+              return await loadCatalogue({ refreshInBackground: true });
             }
             
             // For other collections, fetch with higher limit
@@ -297,10 +243,7 @@ export const HomeScreen = ({ navigation }) => {
           
           // Fallback: fetch all products with cache-first pagination
           console.log('No collection found, fetching all products with caching');
-          return await fetchWithCache(
-            () => fetchAllProducts(wixCient.products.queryProducts()),
-            true
-          );
+          return await loadCatalogue({ refreshInBackground: true });
         }
       } catch (error) {
         console.log('Products fetch error:', error);
