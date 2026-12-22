@@ -1,13 +1,82 @@
 ## 22/12/26 — Potential issues and improvements
 
-See [project memory for 22 December 2026](MEMORY.md) for all 15 findings, screen-by-screen suggestions, startup timings, OTA options, test cases and sources. Review only. Implementation and release decisions are open.
+Open findings and proposals for Grafton Liquor 1.0.19. See [MEMORY.md](MEMORY.md) for code references, evidence and test cases. No release is scheduled.
 
-- [ ] Investigate order matching, delivery status, payment confirmation, cart quantities, failed cart loads, adult handover and shared-device privacy (issues 1–7).
-- [ ] Verify delivery rules, prices, catalogue completeness, filters, address selection, notes, FAQ copy and reorder variants (issues 8–15).
-- [ ] Check the published licence, hosted age declarations, address lookup provider, permission prompts and restricted-product coverage.
-- [ ] Measure startup on iOS and Android. Evaluate removing the fixed 2.8-second wait, keeping the age gate and loading products in the background. Reconcile with the separate parked logo-shine branch.
-- [ ] Review the proposed UI changes and staged OTA plan for runtime 1.0.19. No rollout scheduled.
-- **Parked by owner** — Live delivery tracking for the store’s own drivers, including dispatch, GPS, map and ETA. Leave out of the current UI work.
+[Critical issues](#critical-issues) · [High-priority issues](#high-priority-issues) · [UI and UX improvements](#ui-and-ux-improvements) · [Business checks](#business-checks) · [Startup and OTA](#startup-and-ota)
+
+### Critical issues
+
+- [ ] **1. Wrong order after a failed lookup** — Remove the first-order fallback. Require an exact match and verify access. Show Retry or Sign in if the order cannot be loaded. Reproduced with mock data.
+- [ ] **2. Premature Delivered status** — Stop treating Wix fulfillment alone as proof of delivery. Include Out for Delivery and use confirmed handover or carrier events consistently in My Orders, order details and alerts.
+- [ ] **3. Unverified order confirmation** — Handle a missing order ID or denied access separately from a confirmed order. Let customers check the payment outcome before trying again.
+- [ ] **4. Incorrect quantity added** — Show the actual quantity Wix accepted. If only two of three items were added, say so and update the badge and subtotal accordingly.
+- [ ] **5. Cart appears empty after a network failure** — Distinguish loading errors from an empty basket. Preserve the same shopper’s last known cart and offer Retry.
+- [ ] **6. Age checks and alcohol handover** — Replace “leave at door” with “Ring the intercom”. Check buyer and recipient declarations in hosted checkout, add an ID reminder and review missed or refused handovers.
+- [ ] **7. Shared-device privacy** — Test two accounts and a guest on one phone. Check that sign-out clears private order views, inbox and reorder data and that notifications reach the right account. Cross-account exposure has not been confirmed.
+
+### High-priority issues
+
+- [ ] **8. Delivery eligibility** — Check address, delivery radius, available slots, closures, basket contents and discounts before promising same-day or free delivery.
+- [ ] **9. Inconsistent pricing and stock** — Use the same sale price, variant price and availability across cards, search, filters, product details, cart and reorder.
+- [ ] **10. View All stops at 20 items** — Load subsequent collection pages. Check that customers can find item 21 and later eligible products.
+- [ ] **11. Filters miss grouped products** — Apply sorting, stock and sale filters to All and grouped categories as well as the main grid. Verify counts and reset.
+- [ ] **12. First saved address selected automatically** — Let customers choose a default, confirm or change the address per order and retain edits through checkout.
+- [ ] **13. Delivery notes can fail silently** — Restore existing instructions, support clearing them, show save failures and verify what staff receive.
+- [ ] **14. Conflicting delivery information** — Reconcile local estimates, pickup readiness, nationwide shipping times and the exact $200 free-delivery boundary across FAQs, Home, Cart, Wix and the website.
+- [ ] **15. Reorder can lose product options** — Restore or reconfirm original variants. Show changed prices, unavailable items and confirmed quantities before checkout.
+
+### UI and UX improvements
+
+Proposed changes to evaluate. See [the design notes and suggested priorities](MEMORY.md#ui-and-process-improvements-proposed).
+
+#### Home and shopping
+
+- [ ] **Homepage layout** — Compact the logo and header, keep favourites and inbox accessible, add prominent search and categories, shrink the banner and show products sooner. Preserve scroll position.
+- [ ] **Returning customers** — Surface active order status, Buy Again, offers and recently viewed products. Use actual sales data for trending badges.
+- [ ] **Delivery selector** — Offer local delivery, nationwide shipping or Click & Collect on Home. Show address, estimated fee, available times and product restrictions before checkout.
+- [ ] **Product cards** — Standardise images, show pack size, volume, ABV and sale prices, reduce overlapping badges, distinguish sold-out items and add a favourite button.
+- [ ] **One-tap add** — Add a single-option item directly, then show minus, quantity and plus controls with Undo. Open Choose options for variants.
+- [ ] **Floating cart summary** — Show confirmed item count, subtotal and View Cart above the tabs. Hide it on empty baskets, Cart and checkout.
+- [ ] **Search** — Suggest brands, tolerate typos, match whisky/whiskey and 700ml/700 ml, rank exact matches first and keep recent successful searches.
+- [ ] **Filters** — Add brand, volume, pack size, price shortcuts and delivery eligibility. Show removable filters, Clear all, result counts and useful empty and retry states.
+- [ ] **Product details** — Add swipeable images, pinch zoom, sharing, clear variant and stock information, collapsible descriptions and a sticky quantity and Add to cart area with the current total.
+
+#### Cart, checkout and orders
+
+- [ ] **Cart layout** — Consolidate progress bars and repeated messages into one delivery summary. Show the estimated fee and total, stock warnings and an accessible checkout button.
+- [ ] **Cart editing** — Support variant edits, swipe to remove with Undo, Save for later and shortcuts to shopping or favourites from an empty basket.
+- [ ] **Order review** — Confirm customer details, address, delivery or pickup window, instructions, ID reminder and total before Wix payment.
+- [ ] **Checkout recovery** — Show loading progress, preserve edits on back, support zoom and keyboard use, prevent duplicate submissions and test Afterpay returns. Pause cart reminders while payment is pending.
+- [ ] **Confirmation and pickup** — Show verified order number, method and time window. Make View Order primary and Continue Shopping secondary. Include pickup-ready alerts and directions where applicable.
+- [ ] **Order history** — Prioritise active orders, receipts, order-specific help and a review of previous selections before reordering.
+
+#### Account, navigation and accessibility
+
+- [ ] **Account** — Group shopping, addresses, preferences, security, help and policies. Return customers to the intended task after sign-in. Offer Retry on temporary profile failures.
+- [ ] **Navigation** — Test the existing tabs against Home, Search, Favourites, Orders and Cart. Evaluate Chat usage before moving Help or Account. Preserve deep links, badges and tab behaviour on both platforms.
+- [ ] **Support and inbox** — Open the matching order from each alert. Show unread updates, response hours and call, message or email options with the order reference.
+- [ ] **Notifications** — Separate order alerts from promotions and offer restock alerts for the selected variant.
+- [ ] **Brand and motion** — Keep the brown and white identity, use consistent icons, spacing and typography, reduce repeated animations and honour reduced motion.
+- [ ] **Accessibility and screen sizes** — Test contrast, icon labels, touch targets, large text, VoiceOver, TalkBack, tablet grids, narrow phones and clearance above the keyboard and tabs.
+- [ ] **Later options** — Evaluate scheduled delivery, personalised recommendations, shareable shopping lists, product comparison, dark mode and home screen quick actions.
+
+### Business checks
+
+- [ ] Verify the current licence and published copy with the licence holder. The displayed June 2025 date alone does not establish renewal status.
+- [ ] Review the remote-sale age process in issue 6 against the actual hosted checkout.
+- [ ] Replace public Nominatim autocomplete with a supported NZ address service and keep manual entry available.
+- [ ] Request location and notification permissions when customers use the relevant feature. Keep shopping and order access available if they decline.
+- [ ] Regression-test restricted products across all entry points, including cached items, reorder, recommendations and WebViews.
+
+### Startup and OTA
+
+- [ ] **Reduce startup delay** — Test cutting the fixed 2.8-second logo minimum to 0.5 seconds or removing it. Try a 2-second timeout, 100 ms progress completion and 200 ms fade. Preserve the age gate and check the parked logo-shine branch.
+- [ ] **Improve loading** — Show cached products promptly, refresh in the background, remove duplicate requests, optimise images and keep existing content visible during refresh.
+- [ ] **Avoid a second intro** — Evaluate applying routine downloaded updates on the next launch. Protect checkout and preserve the urgent update path.
+- [ ] **Verify on devices** — Measure cold start, cached launch, resume, offline use and notification links on iOS and Android. See [timing estimates](MEMORY.md#startup-delay-and-ota-behaviour).
+- [ ] **Plan releases** — Check which changes fit runtime 1.0.19, which require Wix work and which need a native build. See [OTA options and proposed batches](MEMORY.md#ota-versus-new-builds).
+
+**Parked by owner** — [Live delivery tracking](MEMORY.md#parked-live-delivery-tracking) for the store’s own drivers, including dispatch, GPS, map and ETA. Leave this out of the current UI work.
 
 ## Status 2026-12-03 — 1.0.19 submitted
 - [ ] ⚠️ Apple ITMS-90725 (warning on 1.0.19 build 22): from **April 2027** iOS uploads must use the **iOS 27 SDK / Xcode 27** — likely needs an Expo SDK upgrade (app is on SDK 54) + EAS build image update; plan together with the certificate renewal in Jan 2027
