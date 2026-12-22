@@ -1,5 +1,24 @@
 # Grafton Liquor project memory
 
+## 22/12/26 — Custom storefront with Wix hosting
+
+**Decision.** The owner chose Custom + Wix for Grafton Liquor. The goal is to control the storefront code and design while using the existing Wix subscription for hosting and commerce. Keep [the mobile app review](TODO.md#critical-issues) separate. Live driver tracking remains parked.
+
+**Where we stopped.** The owner’s screenshot shows **Start Migration** in Wix Dashboard → Headless Settings → Headless migration. This confirms the option is visible. Eligibility, supported apps and actual account charges still need checking. No migration, catalogue change, new website repository or launch was confirmed. The next step is to review the setup screen and app compatibility list with the owner. See the [migration checklist](TODO.md#website-migration-checklist).
+
+### Website costs and architecture
+
+- **Budget** — The owner reports paying about $50/month, assumed NZD. That is about $600/year total at the current rate. The target is $0 extra recurring hosting cost. The earlier range of $600–$1,260/year included optional external services. Wix says the existing plan stays in place through migration. Verify the account before promising a price. Payment processing, domain renewal, optional services and development time are separate.
+- **Proposed codebase** — Keep `GL-Mobile-App` for iOS and Android. Use a separate `GL-Website` GitHub repository for the storefront. Prefer Wix-managed Astro with React, TypeScript and Tailwind CSS, subject to the migration instructions. The earlier Next.js and external hosting suggestion was superseded by the preference for Wix hosting. See [Wix development options](https://dev.wix.com/docs/go-headless/get-started/choose-your-development-path).
+- **Customer experience** — Build responsive home, category, search, product, cart, delivery and account pages. Use the existing Wix business for products, stock, members, pricing, discounts, orders, notifications and dashboard operations. Keep [Wix-hosted checkout](https://dev.wix.com/docs/go-headless/business-solutions/wix-hosted-pages/about-wix-hosted-pages) and verify connected payment providers including Afterpay. Wix still controls the hosted payment page. The app already uses a similar handoff in [services/cart.js](services/cart.js).
+
+### Migration dependencies and launch
+
+- **Catalogue** — [Wix’s existing-site migration guide](https://support.wix.com/en/article/wix-headless-moving-your-wix-site-to-a-headless-site) requires a custom domain and the new Wix Stores catalogue. Verify the site’s [catalogue version](https://dev.wix.com/docs/api-reference/business-solutions/stores/catalog-v3/introduction) and compatibility with [the mobile client](authentication/wixClient.js). Its products and collections imports alone do not establish the live version. Check product IDs, categories, variants, stock and restricted-product filtering before any catalogue change.
+- **Existing domain** — Preserve mobile calls under `/_functions/` for `registerPushToken`, `backInStockSubscribe`, `sendPushNotification`, `appAnalytics` and `getAppConfig`. Keep `/store/checkout/thank-you`, login and password reset, shared product links, policy pages and `/chat` working. Wix says existing HTTP functions can still be called. Inventory Velo page code, web modules, forms and chat separately because they may need rebuilding. See [supported apps](https://support.wix.com/en/article/wix-headless-supported-and-unsupported-apps).
+- **Preview first** — Use the existing site’s migration flow and site-specific setup prompt. Keep the current store live while testing the preview. Both use the same business data, so avoid unintended writes or real charges. Only one Wix-hosted storefront can be live at once. Preserve URLs or add 301 redirects. Record baseline SEO and analytics.
+- **Launch is a separate decision** — Leave **Complete Migration** and the final publishing step until testing and owner approval. Wix documents that switching back restores the previous site but deletes the Headless site. Keep a recoverable source copy in GitHub before launch. The earlier estimate of 5–9 developer weeks was preliminary and depends on the compatibility review.
+
 ## 22/12/26 — Potential issues and improvements
 
 **Handoff for the next session.** The owner requested an evaluation, then parked live delivery tracking and asked for the findings to be saved. This is a backlog of proposals. No app fixes, redesign, build, OTA release or version bump were made during this review. See [TODO.md](TODO.md) for the running task list and earlier release history.

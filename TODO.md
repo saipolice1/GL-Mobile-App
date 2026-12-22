@@ -1,3 +1,23 @@
+## 22/12/26 — Custom storefront with Wix hosting
+
+The owner chose a custom website using the existing Wix business. Target roughly NZ$50/month total for the current subscription and $0 additional recurring hosting fees, pending account checks. See [website costs and architecture](MEMORY.md#website-costs-and-architecture) and [migration dependencies](MEMORY.md#migration-dependencies-and-launch).
+
+### Website migration checklist
+
+- [x] **Confirm direction** — Keep Wix hosting, inventory, members, ordering, dashboard and hosted checkout. Build the customer-facing storefront in code.
+- [x] **Locate the migration option** — The owner’s screenshot shows Start Migration in Headless Settings. No migration or launch has been confirmed.
+- [ ] **Next step** — Review the existing site’s Start Migration screens with the owner. Capture the supported and unsupported app list and any plan or catalogue prompts before proceeding.
+- [ ] **Check costs** — Confirm that the current plan covers Wix-managed hosting, the domain and online payments. Identify any optional paid replacements before agreeing to additional costs.
+- [ ] **Check catalogue compatibility** — Verify the custom domain and Wix Stores catalogue version. Test the mobile app’s product, collection, variant, stock and restricted-product logic before changing catalogue versions.
+- [ ] **Audit Wix integrations** — Map Velo page code, web modules, HTTP functions, scheduled jobs, forms, chat, emails and automations. Identify what must be rebuilt.
+- [ ] **Protect mobile routes** — Test login, password reset, chat, shared product links, policies, checkout return, push registration, admin notifications, restock alerts, analytics and app configuration.
+- [ ] **Prepare the website project** — Use the existing site’s setup prompt. Confirm the proposed Astro, React, TypeScript and Tailwind stack. Keep website code in a separate `GL-Website` repository.
+- [ ] **Build the shopping experience** — Preview responsive home, search, categories, product details, cart, account, order history and receipts against the shared Wix data.
+- [ ] **Verify fulfilment and checkout** — Test eligibility, fees, slots, pickup, nationwide shipping, age declarations, discounts, stock handling, guest and member payments, Afterpay returns and order confirmation.
+- [ ] **Preserve search traffic** — Inventory existing URLs, match pages or add 301 redirects, check metadata, indexing, analytics and campaign links.
+- [ ] **Test before launch** — Keep the existing website live. Check the new preview on desktop and mobile, and regression-test the installed iOS and Android apps. Record issues and the recovery plan.
+- [ ] **Launch only after owner approval** — Back up the website source first. Switching back deletes the Headless site. After publishing, verify the domain, checkout, orders, integrations and analytics.
+
 ## 22/12/26 — Potential issues and improvements
 
 Open findings and proposals for Grafton Liquor 1.0.19. See [MEMORY.md](MEMORY.md) for code references, evidence and test cases. No release is scheduled.
