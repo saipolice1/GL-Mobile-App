@@ -5,6 +5,7 @@
 - [ ] **Audit items 1 and 2** — Handled in the Wix repository. Status is tracked privately.
 - [x] **Audit item 4, restock alerts** — Fixed in Wix. The owner confirmed a live alert on 23/12/26.
 - [ ] **Audit item 3, order alerts** — Wix fix drafted, not live. The app half links signed-in customers' phones at launch and unlinks them at sign-out (`components/Notifications/PushTokenSync.js`, on `feature/faster-startup`). Needs a live test order once both are out.
+- [ ] **Asked to sign in again after reopening the app** — Fixed on `feature/faster-startup` on 23/12/26, awaiting phone tests and release. On some launches a guest session replaced the restored login in memory (also on `main`). Requests now wait for the saved login, and a brief connection problem no longer signs members out. Test: sign in, close the app fully, reopen and check Account, about 10 times on each phone.
 
 ## 22/12/26 — Wix audit follow-up
 

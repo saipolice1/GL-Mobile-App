@@ -5,7 +5,7 @@ import { View } from "react-native";
 import "react-native-gesture-handler";
 import { ActivityIndicator } from "react-native-paper";
 import "react-native-url-polyfill/auto";
-import { wixCient } from "./wixClient";
+import { isInvalidRefreshToken, markSessionRestored, wixCient } from "./wixClient";
 
 /**
  * @type {React.Context<{
@@ -27,10 +27,6 @@ const PRIVATE_QUERIES = [
 
 // "member" or "visitor" — Wix puts the role on the refresh token
 const tokenRole = (tokens) => tokens?.refreshToken?.role;
-
-// Wix rejects an expired/revoked refresh token with invalid_grant. Anything else
-// (no network yet, timeout, server error) is temporary and must NOT log the member out.
-const isInvalidRefreshToken = (err) => /invalid_grant/i.test(String(err?.message ?? err));
 
 export function WixSessionProvider(props) {
   const [session, setSessionState] = React.useState(null);
@@ -163,7 +159,7 @@ export function WixSessionProvider(props) {
       }
     };
     
-    restoreSession();
+    restoreSession().finally(markSessionRestored);
       
   }, [newVisitorSession, props.clientId]);
 
