@@ -3,7 +3,8 @@
 - [ ] **Startup delay (mobile)** — Implemented on 22/12/26 and passing simulated tests, on branch `feature/faster-startup`. Not merged or released. Next: iPhone and Android checks (cached, fresh install, slow, offline, age screen, notification link), then OTA for runtime 1.0.19.
 - [ ] **Decide OTA restart timing** — A downloaded update still restarts the app immediately. The long intro used to hide most of that. Consider applying routine updates on the next launch.
 - [ ] **Audit items 1 and 2** — Handled in the Wix repository. Status is tracked privately.
-- [ ] **Audit items 3 and 4** — Order and restock notifications remain separate follow-ups.
+- [x] **Audit item 4, restock alerts** — Fixed in Wix. The owner confirmed a live alert on 23/12/26.
+- [ ] **Audit item 3, order alerts** — Wix fix drafted, not live. The app half links signed-in customers' phones at launch and unlinks them at sign-out (`components/Notifications/PushTokenSync.js`, on `feature/faster-startup`). Needs a live test order once both are out.
 
 ## 22/12/26 — Wix audit follow-up
 
@@ -16,7 +17,7 @@ Keep the current website running. **Defer Headless migration and production cata
 - [ ] **1. Privileged notifications** — Address the first access-control finding in the private audit. Verify server-side staff authorisation and review logs privately.
 - [ ] **2. Member privacy** — Address the second access-control finding. Verify that each caller can access only authorised information and test older app versions.
 - [ ] **3. Order notifications** — Trace the reported event failure from a test order to the intended test device. Verify correct order links and no duplicate messages.
-- [ ] **4. Restock notifications** — Verify the stock-change handler, subscriptions and delivery to a controlled recipient. Check the equivalent V3 events separately.
+- [x] **4. Restock notifications** — Live and confirmed by the owner on 23/12/26. If the store ever moves to the V3 catalogue, check the equivalent events again.
 - [ ] **5. Existing website** — Investigate cart delivery options and slow mobile Home loading while the storefront migration is deferred.
 
 #### Mobile app work
@@ -64,13 +65,13 @@ Open findings and proposals for Grafton Liquor 1.0.19. See [MEMORY.md](MEMORY.md
 
 ### Critical issues
 
-- [ ] **1. Wrong order after a failed lookup** — Remove the first-order fallback. Require an exact match and verify access. Show Retry or Sign in if the order cannot be loaded. Reproduced with mock data.
-- [ ] **2. Premature Delivered status** — Stop treating Wix fulfillment alone as proof of delivery. Include Out for Delivery and use confirmed handover or carrier events consistently in My Orders, order details and alerts.
+- [ ] **1. Wrong order after a failed lookup** — Fixed on `feature/faster-startup` on 23/12/26, awaiting phone tests and release. Only an exact match is shown, with Try again or a sign-in prompt otherwise.
+- [ ] **2. Premature Delivered status** — Fixed on `feature/faster-startup` on 23/12/26, awaiting phone tests and release. Fulfilled now shows as Shipped, or Fulfilled for pickup. Wix does not report actual delivery, so Out for Delivery and Delivered were removed.
 - [ ] **3. Unverified order confirmation** — Handle a missing order ID or denied access separately from a confirmed order. Let customers check the payment outcome before trying again.
 - [ ] **4. Incorrect quantity added** — Show the actual quantity Wix accepted. If only two of three items were added, say so and update the badge and subtotal accordingly.
 - [ ] **5. Cart appears empty after a network failure** — Distinguish loading errors from an empty basket. Preserve the same shopper’s last known cart and offer Retry.
-- [ ] **6. Age checks and alcohol handover** — Replace “leave at door” with “Ring the intercom”. Check buyer and recipient declarations in hosted checkout, add an ID reminder and review missed or refused handovers.
-- [ ] **7. Shared-device privacy** — Test two accounts and a guest on one phone. Check that sign-out clears private order views, inbox and reorder data and that notifications reach the right account. Cross-account exposure has not been confirmed.
+- [ ] **6. Age checks and alcohol handover** — “Leave at door” replaced with “ring the intercom” on `feature/faster-startup`. Still to do: check buyer and recipient declarations in hosted checkout, add an ID reminder and review missed or refused handovers.
+- [ ] **7. Shared-device privacy** — On `feature/faster-startup`, sign-out clears the inbox, delivered alerts and cached orders, and unlinks the phone. Still to do: signing out offline may not stick, and favourites, searches, recently viewed products and chat stay on the phone. Test two accounts and a guest on one phone.
 
 ### High-priority issues
 

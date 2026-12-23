@@ -4,7 +4,6 @@ import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   registerForPushNotificationsAsync,
-  registerPushTokenWithWix,
   addNotificationReceivedListener,
   addNotificationResponseReceivedListener,
 } from '../services/notifications';
@@ -77,6 +76,24 @@ export const NotificationProvider = ({ children, onNotificationTap }) => {
     setInbox([]);
   };
 
+  // The inbox can hold order alerts, so it must not be left for the next person who
+  // uses this phone. Alerts still in the phone's notification tray go too, because
+  // the inbox picks those up again. A failure here must never block signing out.
+  const clearForSignOut = async () => {
+    try {
+      await Notifications.dismissAllNotificationsAsync();
+      await Notifications.setBadgeCountAsync(0);
+    } catch (e) {
+      console.log('Could not clear delivered notifications:', e?.message);
+    }
+    try {
+      await clearInbox();
+    } catch (e) {
+      console.log('Could not clear the inbox:', e?.message);
+      setInbox([]);
+    }
+  };
+
   const markAllRead = async () => {
     const updated = inbox.map(n => ({ ...n, read: true }));
     await AsyncStorage.setItem(INBOX_KEY, JSON.stringify(updated));
@@ -119,8 +136,7 @@ export const NotificationProvider = ({ children, onNotificationTap }) => {
       if (token) {
         setExpoPushToken(token);
         setPermissionGranted(true);
-        // Save token immediately — no login required. MemberView will upgrade with memberId later.
-        registerPushTokenWithWix(null, token);
+        // PushTokenSync registers it with Wix once it knows who is signed in
       } else {
         // Permission denied — show reminder if 48hrs have passed since last dismiss
         const raw = await AsyncStorage.getItem(REMINDER_KEY);
@@ -192,6 +208,7 @@ export const NotificationProvider = ({ children, onNotificationTap }) => {
     inbox,
     unreadCount,
     clearInbox,
+    clearForSignOut,
     markAllRead,
   };
 

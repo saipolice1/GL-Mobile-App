@@ -831,7 +831,7 @@ function CartView() {
               <Ionicons name="bicycle-outline" size={18} color={theme.colors.text} style={{ marginTop: 2 }} />
               <TextInput
                 style={cartStyles.noteInput}
-                placeholder="Delivery instructions (e.g. leave at door)"
+                placeholder="Delivery instructions (e.g. ring the intercom)"
                 placeholderTextColor={theme.colors.textSecondary}
                 value={deliveryNote}
                 onChangeText={setDeliveryNote}

@@ -15,6 +15,16 @@ import { wixCient } from "./wixClient";
  */
 const WixSessionContext = React.createContext(undefined);
 
+// Cached screens that belong to one customer, dropped when they sign out
+const PRIVATE_QUERIES = [
+  "my-orders",
+  "order-details",
+  "order",
+  "quickReorder",
+  "currentMember",
+  "back-in-stock-subscriptions",
+];
+
 // "member" or "visitor" — Wix puts the role on the refresh token
 const tokenRole = (tokens) => tokens?.refreshToken?.role;
 
@@ -37,12 +47,15 @@ export function WixSessionProvider(props) {
           "wixSession",
           JSON.stringify({ tokens, clientId: props.clientId }),
         );
+        const role = tokenRole(tokens);
+        if (lastRole.current === "member" && role !== "member") {
+          PRIVATE_QUERIES.forEach((key) => queryClient.removeQueries({ queryKey: [key] }));
+        }
         setSessionState(tokens);
         setSessionLoading(false);
         setSessionError(null);
         // Logged in or out: the cart (and anything identity-based) now belongs to a
         // different visitor/member — refetch it instead of showing the old one
-        const role = tokenRole(tokens);
         if (lastRole.current !== undefined && lastRole.current !== role) {
           queryClient.invalidateQueries({ queryKey: ["currentCart"] });
         }

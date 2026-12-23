@@ -24,6 +24,7 @@ import { AppIntroScreen } from "./components/AppIntro/AppIntroScreen";
 import { theme as appTheme } from "./styles/theme";
 import { AppReadySignal } from "./context/AppReadyContext";
 import { NotificationProvider } from "./context/NotificationContext";
+import { PushTokenSync } from "./components/Notifications/PushTokenSync";
 import { NotificationPermissionBanner } from "./components/Notifications/NotificationPermissionBanner";
 import { trackAppOpen } from "./services/visitorTracking";
 import { scheduleCartReminder, cancelCartReminder } from "./services/notifications";
@@ -212,6 +213,7 @@ function App() {
           <QueryClientProvider client={queryClient}>
             <NotificationProvider onNotificationTap={handleNotificationTap}>
               <WixSessionProvider clientId={clientId}>
+                <PushTokenSync />
                 <MemberHandler>
                   <AppIntroScreen>
                   <AgeVerification>

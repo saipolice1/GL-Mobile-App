@@ -14,25 +14,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { formatOrderDate } from '../../../utils/formatOrderDate';
 import { TAB_BAR_CLEARANCE } from '../../../constants/layout';
-import { wixCient } from '../../../authentication/wixClient';
+import { useWixSession } from '../../../authentication/session';
+import { fetchOrder } from '../../../services/orders';
+import { getOrderStatus, getOrderTimeline, isPickupOrder } from '../../../utils/orderStatus';
 import { theme } from '../../../styles/theme';
 import Routes from '../../../routes/routes';
 import { WixMediaImage } from '../../../WixMediaImage';
 
 // ── Status helpers ────────────────────────────────────────────────────────────
-
-const ORDER_STATUS_MAP = {
-  // fulfillmentStatus values from Wix
-  NOT_FULFILLED: { label: 'Order Placed', color: '#F59E0B', bg: '#FEF3C7', icon: 'time-outline' },
-  PARTIALLY_FULFILLED: { label: 'Partially Shipped', color: '#3B82F6', bg: '#EFF6FF', icon: 'cube-outline' },
-  FULFILLED: { label: 'Delivered', color: '#10B981', bg: '#ECFDF5', icon: 'checkmark-circle-outline' },
-  CANCELLED: { label: 'Cancelled', color: '#EF4444', bg: '#FEF2F2', icon: 'close-circle-outline' },
-  // Push notification status values
-  ORDER_PLACED: { label: 'Order Placed', color: '#F59E0B', bg: '#FEF3C7', icon: 'time-outline' },
-  ORDER_SHIPPED: { label: 'Shipped', color: '#3B82F6', bg: '#EFF6FF', icon: 'cube-outline' },
-  ORDER_OUT_FOR_DELIVERY: { label: 'Out for Delivery', color: '#8B5CF6', bg: '#F5F3FF', icon: 'bicycle-outline' },
-  ORDER_DELIVERED: { label: 'Delivered', color: '#10B981', bg: '#ECFDF5', icon: 'checkmark-circle-outline' },
-};
 
 const PAYMENT_STATUS_MAP = {
   PAID: { label: 'Paid', color: '#10B981' },
@@ -42,29 +31,9 @@ const PAYMENT_STATUS_MAP = {
   PARTIALLY_REFUNDED: { label: 'Partially Refunded', color: '#6B7280' },
 };
 
-const TIMELINE_STEPS = [
-  { key: 'ORDER_PLACED', label: 'Order Placed', icon: 'receipt-outline' },
-  { key: 'ORDER_SHIPPED', label: 'Shipped', icon: 'cube-outline' },
-  { key: 'ORDER_OUT_FOR_DELIVERY', label: 'Out for Delivery', icon: 'bicycle-outline' },
-  { key: 'ORDER_DELIVERED', label: 'Delivered', icon: 'checkmark-circle-outline' },
-];
-
-/**
- * Map a Wix fulfillmentStatus to a timeline step index
- */
-const fulfillmentToStep = (fulfillmentStatus) => {
-  switch (fulfillmentStatus) {
-    case 'NOT_FULFILLED': return 0;
-    case 'PARTIALLY_FULFILLED': return 1;
-    case 'FULFILLED': return 3;
-    default: return 0;
-  }
-};
-
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-const StatusChip = ({ status }) => {
-  const info = ORDER_STATUS_MAP[status] || { label: status, color: '#6B7280', bg: '#F3F4F6', icon: 'help-circle-outline' };
+const StatusChip = ({ info }) => {
   return (
     <View style={[chipStyles.container, { backgroundColor: info.bg, borderColor: info.color }]}>
       <Ionicons name={info.icon} size={16} color={info.color} />
@@ -90,22 +59,21 @@ const chipStyles = StyleSheet.create({
   },
 });
 
-const Timeline = ({ currentStep }) => (
+const Timeline = ({ steps }) => (
   <View style={timelineStyles.container}>
-    {TIMELINE_STEPS.map((step, index) => {
-      const done = index <= currentStep;
-      const active = index === currentStep;
+    {steps.map((step, index) => {
+      const active = step.done && !steps[index + 1]?.done;
       return (
         <View key={step.key} style={timelineStyles.row}>
           <View style={timelineStyles.lineCol}>
-            <View style={[timelineStyles.dot, done && timelineStyles.dotDone, active && timelineStyles.dotActive]}>
-              <Ionicons name={step.icon} size={14} color={done ? '#fff' : theme.colors.textMuted} />
+            <View style={[timelineStyles.dot, step.done && timelineStyles.dotDone, active && timelineStyles.dotActive]}>
+              <Ionicons name={step.icon} size={14} color={step.done ? '#fff' : theme.colors.textMuted} />
             </View>
-            {index < TIMELINE_STEPS.length - 1 && (
-              <View style={[timelineStyles.line, done && timelineStyles.lineDone]} />
+            {index < steps.length - 1 && (
+              <View style={[timelineStyles.line, step.done && timelineStyles.lineDone]} />
             )}
           </View>
-          <Text style={[timelineStyles.label, done && timelineStyles.labelDone]}>{step.label}</Text>
+          <Text style={[timelineStyles.label, step.done && timelineStyles.labelDone]}>{step.label}</Text>
         </View>
       );
     })}
@@ -159,48 +127,11 @@ const sectionStyles = StyleSheet.create({
 export function OrderDetailsScreen({ navigation, route }) {
   const { orderId, orderNumber } = route?.params || {};
 
+  const { isLoggedIn } = useWixSession();
+
   const orderQuery = useQuery({
     queryKey: ['order-details', orderId, orderNumber],
-    queryFn: async () => {
-      // Try fetch by orderId first
-      if (orderId) {
-        try {
-          const res = await wixCient.fetchWithAuth(
-            `https://www.wixapis.com/stores/v2/orders/${orderId}`,
-            { method: 'GET', headers: { 'Content-Type': 'application/json' } }
-          );
-          const data = await res.json();
-          if (data?.order) return data.order;
-        } catch (e) {
-          console.log('Order fetch by id failed, trying by number:', e.message);
-        }
-      }
-
-      // Fallback: search by orderNumber
-      const res = await wixCient.fetchWithAuth(
-        `https://www.wixapis.com/stores/v2/orders/query`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            query: {
-              filter: orderNumber ? JSON.stringify({ number: { $eq: Number(orderNumber) } }) : undefined,
-              paging: { limit: 50 },
-            },
-          }),
-        }
-      );
-      const data = await res.json();
-      const orders = data?.orders || [];
-
-      if (orderNumber) {
-        const match = orders.find(o => String(o.number) === String(orderNumber));
-        if (match) return match;
-      }
-
-      if (orders.length > 0) return orders[0];
-      throw new Error('Order not found');
-    },
+    queryFn: () => fetchOrder({ orderId, orderNumber }),
     retry: 1,
   });
 
@@ -233,6 +164,16 @@ export function OrderDetailsScreen({ navigation, route }) {
 
   // ── Error / Not Found ─────────────────────────────────────────────────────
   if (orderQuery.isError || !orderQuery.data) {
+    const name = orderNumber ? `Order #${orderNumber}` : 'This order';
+    let title = 'Order not found';
+    let message = `${name} could not be found on this account.`;
+    if (!isLoggedIn) {
+      title = 'Sign in to see this order';
+      message = `${name} can only be shown to the customer who placed it.`;
+    } else if (orderQuery.isError) {
+      title = "Couldn't load this order";
+      message = 'Check your connection and try again.';
+    }
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
@@ -244,13 +185,21 @@ export function OrderDetailsScreen({ navigation, route }) {
         </View>
         <View style={styles.centered}>
           <Ionicons name="alert-circle-outline" size={60} color={theme.colors.textMuted} />
-          <Text style={styles.errorTitle}>Order not found</Text>
-          <Text style={styles.errorSubtitle}>
-            {orderNumber ? `Order #${orderNumber} could not be loaded.` : 'This order could not be found.'}
-          </Text>
-          <TouchableOpacity style={styles.backToOrdersBtn} onPress={goBack}>
-            <Text style={styles.backToOrdersBtnText}>Back to Orders</Text>
-          </TouchableOpacity>
+          <Text style={styles.errorTitle}>{title}</Text>
+          <Text style={styles.errorSubtitle}>{message}</Text>
+          {isLoggedIn && orderQuery.isError ? (
+            <TouchableOpacity
+              style={styles.backToOrdersBtn}
+              onPress={() => orderQuery.refetch()}
+              disabled={orderQuery.isFetching}
+            >
+              <Text style={styles.backToOrdersBtnText}>{orderQuery.isFetching ? 'Loading...' : 'Try again'}</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.backToOrdersBtn} onPress={goBack}>
+              <Text style={styles.backToOrdersBtnText}>{isLoggedIn ? 'Back to Orders' : 'Go to Account'}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </SafeAreaView>
     );
@@ -258,9 +207,7 @@ export function OrderDetailsScreen({ navigation, route }) {
 
   // ── Render Order ──────────────────────────────────────────────────────────
   const order = orderQuery.data;
-  const fulfillmentStatus = order.fulfillmentStatus || 'NOT_FULFILLED';
   const paymentInfo = PAYMENT_STATUS_MAP[order.paymentStatus] || { label: order.paymentStatus, color: theme.colors.textMuted };
-  const timelineStep = fulfillmentToStep(fulfillmentStatus);
   const placedDate = formatOrderDate(order.dateCreated, 'MMM dd, yyyy • h:mm a');
 
   const shippingAddress = order.shippingInfo?.shipmentDetails?.address || order.shippingInfo?.logistics?.shippingDestination?.address;
@@ -289,7 +236,7 @@ export function OrderDetailsScreen({ navigation, route }) {
         {/* Status + Date */}
         <SectionCard>
           <View style={styles.statusRow}>
-            <StatusChip status={fulfillmentStatus} />
+            <StatusChip info={getOrderStatus(order)} />
             <Text style={styles.paymentBadge}>
               <Text style={{ color: paymentInfo.color }}>● </Text>{paymentInfo.label}
             </Text>
@@ -300,9 +247,9 @@ export function OrderDetailsScreen({ navigation, route }) {
         </SectionCard>
 
         {/* Delivery Timeline */}
-        {fulfillmentStatus !== 'CANCELLED' && (
-          <SectionCard title="Delivery Status">
-            <Timeline currentStep={timelineStep} />
+        {order.fulfillmentStatus !== 'CANCELLED' && (
+          <SectionCard title={isPickupOrder(order) ? 'Pickup Status' : 'Delivery Status'}>
+            <Timeline steps={getOrderTimeline(order)} />
           </SectionCard>
         )}
 

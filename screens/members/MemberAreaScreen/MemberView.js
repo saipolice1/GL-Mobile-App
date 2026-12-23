@@ -32,6 +32,7 @@ import { registerPushTokenWithWix } from "../../../services/notifications";
 import { OTA_VERSION } from "../../../constants/otaVersion";
 import { WixMediaImage } from "../../../WixMediaImage";
 import { toNzE164 } from "../../../utils/checkoutPrefill";
+import { getOrderStatus } from "../../../utils/orderStatus";
 
 // Custom Accordion for MemberView
 const MemberAccordion = ({ title, children, defaultExpanded = false }) => {
@@ -159,19 +160,6 @@ const MemberForm = ({ member }) => {
   );
 };
 
-const STATUS_LABELS = {
-  FULFILLED: 'Delivered',
-  NOT_FULFILLED: 'Order Placed',
-  PARTIALLY_FULFILLED: 'Partially Shipped',
-  CANCELLED: 'Cancelled',
-};
-const STATUS_COLORS = {
-  FULFILLED: '#10B981',
-  NOT_FULFILLED: '#F59E0B',
-  PARTIALLY_FULFILLED: '#3B82F6',
-  CANCELLED: '#EF4444',
-};
-
 const Orders = ({ navigation }) => {
   const { session } = useWixSession();
   const queryClient = useQueryClient();
@@ -241,8 +229,7 @@ const Orders = ({ navigation }) => {
   return (
     <MemberAccordion title="My Orders" defaultExpanded={false}>
       {orders.map((order) => {
-        const statusColor = STATUS_COLORS[order.fulfillmentStatus] || theme.colors.textMuted;
-        const statusLabel = STATUS_LABELS[order.fulfillmentStatus] || order.fulfillmentStatus;
+        const { color: statusColor, label: statusLabel } = getOrderStatus(order);
         const isReordering = reordering === order.id;
         const orderDate = formatOrderDate(order.dateCreated, "MMM dd, yyyy");
         return (
@@ -319,7 +306,7 @@ export const MemberView = ({ navigation }) => {
   const queryClient = useQueryClient();
   const { newVisitorSession, session } = useWixSession();
   const { firstName, lastName, phone, updateContact, clearContact, loadContactForMember } = useMemberHandler();
-  const { expoPushToken } = useNotifications();
+  const { expoPushToken, clearForSignOut } = useNotifications();
   const [visibleMenu, setVisibleMenu] = useState(false);
   const [currentMember, setCurrentMember] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -556,6 +543,7 @@ export const MemberView = ({ navigation }) => {
 
       // Only on success: clear local data and log out
       await clearContact();
+      await clearForSignOut();
       queryClient.invalidateQueries();
       await newVisitorSession();
 
@@ -670,6 +658,7 @@ export const MemberView = ({ navigation }) => {
                 onPress={async () => {
                   setVisibleMenu(false);
                   await clearContact();
+                  await clearForSignOut();
                   await newVisitorSession();
                 }}
                 title="Signout"
